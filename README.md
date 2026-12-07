@@ -18,7 +18,7 @@
 
 ## Core Design Principle
 
-Generative language models routinely invent unphysical hypotheses, invert energy signs, cite non-existent subsets in public datasets, or evade sanity checks through confirmation bias. **SVEL** enforces external, deterministic verification across **28,460 lines of Python (59 files)** under [`backend/`](backend/):
+Generative language models routinely invent unphysical hypotheses, invert energy signs, cite non-existent subsets in public datasets, or evade sanity checks through confirmation bias. **SVEL** enforces external, deterministic verification across the full **202-module, 82,285-line Python backend** ([`backend/`](backend/)):
 
 1. **Pre-Experiment Physical Gates** ([`backend/discovery/reality_constraints.py`](backend/discovery/reality_constraints.py)): Rejects over-unity thermodynamics, unphysical ambient-pressure zero-resistance claims, sub-zero Kelvin errors, and fails closed on ungrounded exact numeric claims (`DerivationGate`).
 2. **Physics & Dynamical Systems Kernels** ([`backend/experiments/kernels/physics_kernels.py`](backend/experiments/kernels/physics_kernels.py)): Carnot, Stefan-Boltzmann, and Gibbs bounds (`ThermodynamicKernel`), symplectic Størmer-Verlet / Yoshida integrators, and QR-Benettin Lyapunov spectrum analysis (`BenettinKernel`).
@@ -109,16 +109,25 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 │   ├── test_imports_and_security.py   # Full backend/ import + AST/sandbox security tests
 │   ├── test_physics_and_validation.py # Benettin, Thermo, Grounding, Reality, Morgue tests
 │   └── test_verified_audits_and_cage.py
-├── backend/
-│   ├── orchestration/                 # deep_research_orchestrator.py
-│   ├── discovery/                     # discovery_orchestrator.py, reality_constraints.py, assumption_graph.py, failure_patterns.py
-│   ├── experiments/kernels/           # physics_kernels.py, falsification_engine.py
-│   ├── core/                          # world_model.py, hypothesis/, schemas/, validation/
-│   ├── epistemic/                     # epistemic_regulator.py, the_morgue.py, dossier_composer.py
-│   ├── execution/                     # execution_statistics.py, sandbox.py
-│   ├── graphs/                        # gnn_oracle.py, causal_bfs.py
-│   ├── memory/                        # knowledge_graph.py, provenance_db.py, vectorstore.py
-│   └── sandbox/                       # ast_inspector.py, execution_cage.py
+├── backend/                           # Full Ultron/SVEL verification & discovery architecture (202 core .py modules, 82K+ LOC)
+│   ├── cli.py, config.py, config_beast.py, central_router_beast.py
+│   ├── llm_manager.py, nvidia_nim_manager.py, startup_checks.py, Dockerfile
+│   ├── agents/                        # Research, Experiment, Fact-Checker, Red-Team, QA, ProtocolValidator, Writer agents
+│   ├── core/                          # world_model, discovery_rigor, meta_reasoning, task_decomposer, safety/, validation/, schemas/, hypothesis/, state/, persistence/
+│   ├── discovery/                     # discovery_orchestrator, reality_constraints, assumption_graph, failure_patterns
+│   ├── epistemic/                     # epistemic_regulator, the_morgue, dossier_composer
+│   ├── execution/                     # execution_statistics, sandbox, kernel, base
+│   ├── experiments/                   # designer, implementer, kernels/ (physics_kernels, falsification_engine), templates/
+│   ├── graphs/                        # gnn_oracle, causal_bfs, world_model
+│   ├── logging/ & observability/      # atomic_logger, metrics
+│   ├── memory/                        # knowledge_graph, provenance_db, vectorstore, synthesizer
+│   ├── models/                        # execution & task schemas
+│   ├── orchestration/                 # deep_research_orchestrator, discovery orchestration loops
+│   ├── sandbox/                       # ast_inspector, execution_cage
+│   ├── skills/                        # Scientific domain skills & verification playbooks
+│   ├── tools/                         # arxiv, biorxiv, pubmed, pdb_fetcher, code_executor, scholar_nexus, viz_ai_coder
+│   ├── ui/                            # terminal_dashboard
+│   └── utils/                         # json_repair & helpers
 ├── data/                              # 2ajf.pdb, 6lzg.pdb, 6m0j.pdb, skempi_v2.csv, starr_rbd_dms_2020.csv, fusion_mhd_stability.csv, superconduct.zip
 ├── docs/                              # ARCHITECTURE.md, DISCOVERY_CAMPAIGNS.md, FALSIFICATION_ENGINE.md, GNN_WORLD_MODEL.md
 ├── experiments/                       # 3 fully executed Jupyter notebooks + index

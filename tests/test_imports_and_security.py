@@ -14,14 +14,15 @@ from backend.sandbox.execution_cage import CleanroomExecutionCage, HermeticSandb
 
 
 def test_all_backend_modules_import_cleanly():
-    """Every non-__init__ module in backend/ must import cleanly with zero external secrets."""
+    """Every core package module in backend/ (excluding standalone skills/ scripts) must import cleanly."""
     backend_dir = REPO_ROOT / "backend"
     failures = []
     imported = 0
 
-    for root, _, files in sorted(os.walk(backend_dir)):
+    for root, dirs, files in os.walk(backend_dir):
+        dirs[:] = sorted(d for d in dirs if d not in {"skills", "__pycache__", "tests", ".pytest_cache"})
         for fname in sorted(files):
-            if not fname.endswith(".py") or fname == "__init__.py":
+            if not fname.endswith(".py") or fname == "__init__.py" or "-" in fname:
                 continue
             rel = Path(root, fname).relative_to(REPO_ROOT)
             mod_name = ".".join(rel.with_suffix("").parts)
@@ -31,7 +32,7 @@ def test_all_backend_modules_import_cleanly():
             except Exception as exc:
                 failures.append((mod_name, f"{type(exc).__name__}: {exc}"))
 
-    assert imported >= 40
+    assert imported >= 150
     assert failures == [], f"Broken backend module imports: {failures}"
 
 
