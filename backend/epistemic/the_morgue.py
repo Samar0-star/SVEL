@@ -64,6 +64,44 @@ class TheMorgue:
     def __init__(self, storage_path: Optional[str] = None):
         self.storage_path = Path(storage_path) if storage_path else None
         self._graveyard: Dict[str, MorgueRecord] = {}
+        if self.storage_path:
+            self._load_persisted_records()
+
+    def _resolve_log_file(self) -> Optional[Path]:
+        """Resolve JSONL storage file cleanly whether storage_path is a file or directory."""
+        if not self.storage_path:
+            return None
+        if self.storage_path.suffix in {".jsonl", ".json"} or (
+            self.storage_path.exists() and self.storage_path.is_file()
+        ):
+            return self.storage_path
+        return self.storage_path / "morgue_records.jsonl"
+
+    def _load_persisted_records(self) -> None:
+        log_file = self._resolve_log_file()
+        if not log_file or not log_file.is_file():
+            return
+        try:
+            with open(log_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    raw = json.loads(line)
+                    gate = KillGate(raw["kill_gate"])
+                    rec = MorgueRecord(
+                        hypothesis_id=raw["hypothesis_id"],
+                        statement=raw["statement"],
+                        domain=raw["domain"],
+                        kill_gate=gate,
+                        kill_reason=raw["kill_reason"],
+                        timestamp=raw.get("timestamp", ""),
+                        evidence=raw.get("evidence", {}),
+                        fingerprint=raw.get("fingerprint", ""),
+                    )
+                    self._graveyard[rec.fingerprint] = rec
+        except Exception as e:
+            logger.warning(f"Failed to load persisted morgue records: {e}")
 
     def bury(
         self,
@@ -132,8 +170,10 @@ class TheMorgue:
 
     def _persist_record(self, record: MorgueRecord) -> None:
         try:
-            self.storage_path.mkdir(parents=True, exist_ok=True)
-            log_file = self.storage_path / "morgue_records.jsonl"
+            log_file = self._resolve_log_file()
+            if not log_file:
+                return
+            log_file.parent.mkdir(parents=True, exist_ok=True)
             with open(log_file, "a", encoding="utf-8") as f:
                 f.write(json.dumps(record.to_dict()) + "\n")
         except Exception as e:

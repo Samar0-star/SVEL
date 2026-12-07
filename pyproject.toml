@@ -52,5 +52,4 @@ Repository = "https://github.com/Samar0-star/SVEL.git"
 "Web Platform" = "https://samar0-star.github.io/svel-web/"
 
 [project.scripts]
-svel = "backend.cli:main"
 svel-verify = "demo_verification_cage:main"

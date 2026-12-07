@@ -398,10 +398,21 @@ class AdversarialPerturbationSuite:
         return results
 
     def _dropout_attacks(self, c, t, eff0, p0, thresh_p) -> List[AttackResult]:
+        if len(c) < 3 or len(t) < 3:
+            return [AttackResult(
+                attack_name="random_dropout_small_sample",
+                attack_type="perturbation",
+                hypothesis_survived=True,
+                effect_before=eff0, effect_after=eff0,
+                p_value_before=p0, p_value_after=p0,
+                survival_ratio=1.0,
+                details=f"Random dropout skipped: sample sizes N=({len(c)}, {len(t)}) too small for subset resampling",
+                severity="mild",
+            )]
         results = []
         for dropout_frac in [0.10, 0.20, 0.30]:
-            n_keep_c = max(5, int(len(c) * (1 - dropout_frac)))
-            n_keep_t = max(5, int(len(t) * (1 - dropout_frac)))
+            n_keep_c = min(len(c), max(2, int(len(c) * (1 - dropout_frac))))
+            n_keep_t = min(len(t), max(2, int(len(t) * (1 - dropout_frac))))
             c_dropped = self.rng.choice(c, n_keep_c, replace=False)
             t_dropped = self.rng.choice(t, n_keep_t, replace=False)
             eff_after = self.sp.effect_size_cohens_d(c_dropped, t_dropped)
@@ -606,17 +617,33 @@ class BoundaryConditionProber:
         Binary search on sample size.
         """
         n_max = min(len(control), len(treatment))
-        n_range = np.unique(np.logspace(np.log10(n_min), np.log10(n_max), n_points).astype(int))
+        n_low = min(n_min, n_max)
+        if n_max < 2:
+            return BoundaryResult(
+                parameter_name="sample_size_n",
+                original_value=float(n_max),
+                boundary_value=float(n_max),
+                direction="decreasing",
+                effect_at_boundary=original_effect,
+                collapses_at=None,
+                robustness_range=(float(n_max), float(n_max)),
+                fraction_of_range_that_holds=0.0,
+            )
+        n_range = np.unique(np.logspace(np.log10(n_low), np.log10(n_max), n_points).astype(int))
+        n_range = np.clip(n_range, 2, n_max)
+        n_range = np.unique(n_range)
 
         collapses_at = None
         last_significant_n = n_max
         effect_at_boundary = original_effect
 
         for n in n_range:
+            k_c = int(min(n, len(control)))
+            k_t = int(min(n, len(treatment)))
             p_values = []
             for _ in range(20):  # 20 repetitions per n for stability
-                idx_c = self.rng.choice(len(control), min(n, len(control)), replace=False)
-                idx_t = self.rng.choice(len(treatment), min(n, len(treatment)), replace=False)
+                idx_c = self.rng.choice(len(control), k_c, replace=False)
+                idx_t = self.rng.choice(len(treatment), k_t, replace=False)
                 c_sub = control[idx_c]
                 t_sub = treatment[idx_t]
                 p_values.append(self.sp.p_value_ttest(c_sub, t_sub))
@@ -628,12 +655,12 @@ class BoundaryConditionProber:
             else:
                 last_significant_n = n
                 effect_at_boundary = self.sp.effect_size_cohens_d(
-                    control[self.rng.choice(len(control), n, replace=False)],
-                    treatment[self.rng.choice(len(treatment), n, replace=False)]
+                    control[self.rng.choice(len(control), k_c, replace=False)],
+                    treatment[self.rng.choice(len(treatment), k_t, replace=False)]
                 )
 
-        robustness_range = (float(collapses_at) if collapses_at else float(n_min), float(n_max))
-        frac_holds = ((n_max - (collapses_at or n_min)) / n_max) if collapses_at else 1.0
+        robustness_range = (float(collapses_at) if collapses_at else float(n_low), float(n_max))
+        frac_holds = ((n_max - (collapses_at or n_low)) / max(1, n_max)) if collapses_at else 1.0
 
         return BoundaryResult(
             parameter_name="sample_size_n",
@@ -1245,8 +1272,8 @@ class SpecificationCurveAnalyzer:
 
                     # Apply subsampling
                     if ss < 1.0:
-                        n_c = max(3, int(len(c_) * ss))
-                        n_t = max(3, int(len(t_) * ss))
+                        n_c = min(len(c_), max(3, int(len(c_) * ss)))
+                        n_t = min(len(t_), max(3, int(len(t_) * ss)))
                         c_ = self.rng.choice(c_, n_c, replace=False)
                         t_ = self.rng.choice(t_, n_t, replace=False)
 

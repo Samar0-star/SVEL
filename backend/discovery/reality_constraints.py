@@ -5,7 +5,7 @@ REALITY CONSTRAINTS - PRE-LITERATURE KILL SWITCH
 Hard-coded physical/engineering constraints that can kill ideas
 BEFORE literature search even begins.
 
-"This is how Avon kills ideas even if no paper says so yet."
+"This is how SVEL kills physically impossible hypotheses before literature search even begins."
 """
 import logging
 import re
@@ -13,6 +13,24 @@ from typing import Dict, List, Optional, Tuple, Any
 from enum import Enum
 
 logger = logging.getLogger(__name__)
+
+
+def _has_verified_superconductor_regime(text_lower: str) -> bool:
+    """
+    Shared superconductor exception rule across Step 1 (pattern matching) and
+    Step 2 (numerical impossibility) so the two gates never contradict each other.
+    Ambient-pressure room-temperature hydrides without verified supercriticality are rejected.
+    """
+    claims_ambient = any(p in text_lower for p in ("ambient pressure", "1 atm", "atmospheric pressure", "zero pressure"))
+    has_supercond_keyword = any(term in text_lower for term in ("superconduct", "superconductivity", "bcs", "meissner", "cooper pair", "cryogen", "cryo"))
+    has_high_pressure_hydride = (
+        "hydride" in text_lower
+        and any(p in text_lower for p in ("gpa", "megabar", "high pressure", "diamond anvil"))
+        and not claims_ambient
+    )
+    if claims_ambient and ("room temperature" in text_lower or "hydride" in text_lower):
+        return False
+    return has_supercond_keyword or has_high_pressure_hydride
 
 
 class ConstraintType(Enum):
@@ -104,9 +122,8 @@ async def check_reality_constraints(assumption: str, llm_manager=None) -> Tuple[
     for constraint_type, constraint_data in REALITY_CONSTRAINTS.items():
         for violation_pattern in constraint_data["violations"]:
             if violation_pattern.lower() in assumption_lower:
-                # Superconductivity / high-pressure hydride exception for room-temperature zero resistance
                 if violation_pattern.lower() == "zero resistance at room temperature":
-                    if any(term in assumption_lower for term in ["superconduct", "superconductivity", "hydride", "critical temperature", "tc", "high pressure"]):
+                    if _has_verified_superconductor_regime(assumption_lower):
                         continue
                 logger.warning(
                     f"REALITY CONSTRAINT VIOLATION: {constraint_type.value} - "
@@ -202,30 +219,53 @@ def _check_numerical_impossibilities(assumption: str) -> Optional[str]:
             if is_biological and not is_materials_catalyst:
                 return f"Biological Violation: Binding energy {val} kcal/mol is physically improbable for a novel lead."
 
-    # D. SCALING: Infinite properties
+    # D. SCALING: Infinite / zero-dissipation impossibilities
     non_zero_quantities = ["resistance", "impedance", "defects", "grain boundaries"]
     for qty in non_zero_quantities:
-        if re.search(rf"(zero|0|nil|infinite)\s+{qty}", assumption.lower()):
-            if qty == "resistance" and any(term in assumption.lower() for term in ["superconduct", "cryogen", "cryo"]):
+        if re.search(rf"\b(zero|0|nil|infinite)\s+{qty}\b", assumption.lower()):
+            if qty == "resistance" and _has_verified_superconductor_regime(assumption.lower()):
                 continue
-            return f"Physical Violation: Perfect {qty} is a manufacturing impossibility."
+            return f"Physical Violation: Zero or infinite {qty} is unphysical outside verified cryogenic/high-pressure superconducting regimes."
     
     return None
 
 
 class DerivationGate:
     """
-    [TITAN V184.1] NEURAL DERIVATION GATE.
-    Ensures exact numbers are mathematically or physically grounded.
+    Deterministic + Neural Derivation Gate (Fail-Closed).
+    Ensures quantitative claims are mathematically grounded or physically bounded.
     """
+    _GROUNDED_QUALIFIERS = (
+        "~", "approx", "about", "±", "+/-", "ci", "confidence interval", "p =", "p=",
+        "p <", "p<", "n =", "n=", "sample", "measured", "skempi", "starr", "pdb",
+        "uci", "boltzmann", "carnot", "kcal/mol", "angstrom", "nm", "gpa", "kev", "k",
+    )
+
     @classmethod
     async def validate_number_claim(cls, claim: str, llm_manager=None) -> Tuple[bool, str]:
         """
-        Validate if a numerical claim is properly derived or qualified.
+        Validate whether numerical values in a claim are derived, bounded, or experimentally qualified.
+        Fails closed when ungrounded exact precision lacks derivation/LLM verification.
         """
+        if not claim or len(claim.strip()) < 5:
+            return False, "REJECTED (fail-closed): Empty or trivial claim."
+
+        claim_lower = claim.lower()
+        nums = re.findall(r"(?<![a-z0-9_])[-+]?\d+(?:\.\d+)?", claim_lower)
+
+        # Fail closed deterministically when no LLM verifier is attached
         if not llm_manager:
-            return True, "Validator unavailable"
-            
+            if not nums:
+                return True, "Deterministic pass: qualitative claim contains no ungrounded numeric parameters."
+            if "exact" in claim_lower or re.search(r"\b\d+\.\d{2,}\b", claim_lower):
+                has_grounding = any(q in claim_lower for q in cls._GROUNDED_QUALIFIERS)
+                if not has_grounding:
+                    return False, "REJECTED (fail-closed): High-precision numeric claim lacks derivation, units, uncertainty bounds, or verifier."
+            has_unit_or_context = any(q in claim_lower for q in cls._GROUNDED_QUALIFIERS)
+            if not has_unit_or_context:
+                return False, "REJECTED (fail-closed): Quantitative claim lacks physical units, uncertainty bounds, or derivation verifier."
+            return True, "Deterministic pass: quantitative values carry explicit physical units/grounding context."
+
         prompt = f"""
         ### DERIVATION GATE
         Determine if the numbers in the following claim are properly derived from 
@@ -245,21 +285,21 @@ class DerivationGate:
             res = await llm_manager.run_async(prompt)
             content = res if isinstance(res, str) else res.get("text", "{}")
             data = repair_json(content)
-            if isinstance(data, dict):
-                return bool(data.get("is_derived", True)), str(data.get("reason", "No reason"))
-            return True, "Parsing failure"
-        except:
-            return True, "Parsing failure"
+            if isinstance(data, dict) and "is_derived" in data:
+                return bool(data["is_derived"]), str(data.get("reason", "No reason"))
+            return False, "REJECTED (fail-closed): Unparseable derivation verifier output."
+        except Exception as e:
+            return False, f"REJECTED (fail-closed): Derivation verification error ({e})."
 
 
 async def validate_necessity(assumption: str, llm_manager=None) -> Tuple[bool, str]:
     """
-    [TITAN V184.1] NEURAL NECESSITY TRIBUNAL.
-    Determines if an assumption is load-bearing or a strawman.
+    Counterfactual Necessity Tribunal (Fail-Closed).
+    Determines if an assumption is load-bearing or replaceable.
     """
     if not llm_manager:
-        return True, "LLM unavailable"
-        
+        return False, "REJECTED (fail-closed): Necessity tribunal requires an active verifier."
+
     prompt = f"""
     ### NECESSITY VALIDATOR (PhD RIGOR)
     "If this assumption is removed, what MUST replace it?"
@@ -278,11 +318,11 @@ async def validate_necessity(assumption: str, llm_manager=None) -> Tuple[bool, s
         res = await llm_manager.run_async(prompt, temperature=0.2)
         content = res if isinstance(res, str) else res.get("text", "{}")
         data = repair_json(content)
-        if isinstance(data, dict):
-            return data.get("verdict", "NECESSARY") == "NECESSARY", str(data.get("reason", "N/A"))
-        return True, "Validation fallback: unparseable output"
-    except:
-        return True, "Validation failed"
+        if isinstance(data, dict) and data.get("verdict") in ("NECESSARY", "ESCAPED"):
+            return data["verdict"] == "NECESSARY", str(data.get("reason", "N/A"))
+        return False, "REJECTED (fail-closed): Unparseable necessity tribunal output."
+    except Exception as e:
+        return False, f"REJECTED (fail-closed): Necessity check error ({e})."
 
 
 from dataclasses import dataclass, field
@@ -325,7 +365,7 @@ class RealityConstraints:
                 for violation_pattern in constraint_data["violations"]:
                     if violation_pattern.lower() in desc:
                         if violation_pattern.lower() == "zero resistance at room temperature":
-                            if any(term in desc for term in ["superconduct", "hydride", "critical temperature", "tc"]):
+                            if _has_verified_superconductor_regime(desc):
                                 continue
                         violations.append(
                             RealityViolation(

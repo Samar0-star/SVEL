@@ -376,6 +376,63 @@ class StatisticalGroundingValidator:
     # INTERNAL METHODS
     # =========================================================================
     
+    def _extract_numeric_field(self, stats: Dict[str, Any], keys: Tuple[str, ...]) -> Optional[float]:
+        """Extract the first valid positive/finite numeric field matching candidate keys."""
+        for key in keys:
+            if key in stats and stats[key] is not None:
+                try:
+                    val = float(stats[key])
+                    if np.isfinite(val):
+                        return val
+                except (ValueError, TypeError):
+                    continue
+        return None
+
+    def _standardize_metric_to_z(self, key: str, val: float, stats: Dict[str, Any], n: float) -> float:
+        """
+        Map heterogeneous statistical outputs onto an N(0, 1) Z-equivalent scale.
+        Unscaled dimensional quantities without p-value, standard error, or degrees of freedom
+        cannot be tested validly against an N(0, 1) parametric null and raise ValueError.
+        """
+        if key in ('z_score', 'statistic'):
+            return val
+        if key in ('t_statistic', 't_stat'):
+            df = self._extract_numeric_field(stats, ('df', 'dof'))
+            if HAS_SCIPY and df is not None and df > 0:
+                p_two = float(np.clip(2.0 * sp_stats.t.sf(abs(val), df), 1e-15, 1.0 - 1e-15))
+                z_mag = abs(float(sp_stats.norm.ppf(p_two / 2.0)))
+                return (-z_mag if val < 0 else z_mag)
+            return val
+        if key in ('correlation', 'r', 'rho', 'spearman_r', 'pearson_r') and abs(val) < 1.0:
+            return float(np.arctanh(np.clip(val, -0.9999, 0.9999)) * np.sqrt(max(1.0, n - 3.0)))
+        if key in ('r_squared', 'r2') and 0.0 <= val < 1.0:
+            r_equiv = np.sqrt(val)
+            return float(np.arctanh(np.clip(r_equiv, 0.0, 0.9999)) * np.sqrt(max(1.0, n - 3.0)))
+        if key in ('effect_size', 'cohens_d', 'cohen_d', 'd'):
+            return float(val * np.sqrt(max(1.0, n / 4.0)))
+        if key in ('chi2', 'chi_squared'):
+            dof = self._extract_numeric_field(stats, ('dof', 'df'))
+            if HAS_SCIPY and dof is not None and dof > 0 and val >= 0:
+                p_val = float(np.clip(sp_stats.chi2.sf(val, dof), 1e-15, 1.0 - 1e-15))
+                return abs(float(sp_stats.norm.ppf(p_val / 2.0)))
+            raise ValueError(f"Metric '{key}' requires valid degrees of freedom ('dof'/'df') or 'p_value' for parametric null scaling.")
+        if key in ('f_statistic', 'f_stat'):
+            df1 = self._extract_numeric_field(stats, ('df1', 'dfn', 'dof'))
+            df2 = self._extract_numeric_field(stats, ('df2', 'dfd'))
+            if HAS_SCIPY and df1 is not None and df2 is not None and df1 > 0 and df2 > 0 and val >= 0:
+                p_val = float(np.clip(sp_stats.f.sf(val, df1, df2), 1e-15, 1.0 - 1e-15))
+                return abs(float(sp_stats.norm.ppf(p_val / 2.0)))
+            raise ValueError(f"Metric '{key}' requires ('df1', 'df2') or 'p_value' for parametric null scaling.")
+
+        se = self._extract_numeric_field(stats, ('se', 'std_err', 'standard_error', 'stderr'))
+        if key in ('coefficient', 'beta', 'observed_diff', 'mean_difference', 'delta_g') and se is not None and se > 0:
+            return float(val / se)
+
+        raise ValueError(
+            f"Cannot compare unscaled metric '{key}' directly against N(0,1) null without "
+            "'data' + 'analysis_func', a standard error ('se'), or 'p_value'."
+        )
+
     def _extract_test_statistic(self, finding: Dict[str, Any], standardize_for_parametric: bool = False) -> float:
         """Extract primary test statistic from finding, optionally standardizing to Z-scale for parametric null checks."""
         stats = finding.get('statistics', finding.get('results', finding))
@@ -416,22 +473,21 @@ class StatisticalGroundingValidator:
             except (ValueError, TypeError):
                 pass
 
+        unscalable_error: Optional[ValueError] = None
         for key in self.STATISTIC_KEYS:
             if key in stats and stats[key] is not None:
                 try:
                     val = float(stats[key])
+                    if not np.isfinite(val):
+                        continue
                     if standardize_for_parametric:
-                        if key in ('correlation', 'r', 'rho', 'spearman_r', 'pearson_r') and abs(val) < 1.0:
-                            # Fisher z-transform scaled by sqrt(n - 3) ~ N(0, 1)
-                            return float(np.arctanh(np.clip(val, -0.9999, 0.9999)) * np.sqrt(max(1.0, n - 3.0)))
-                        if key in ('r_squared', 'r2') and 0.0 <= val < 1.0:
-                            r_equiv = np.sqrt(val)
-                            return float(np.arctanh(np.clip(r_equiv, 0.0, 0.9999)) * np.sqrt(max(1.0, n - 3.0)))
-                        if key in ('effect_size', 'cohens_d', 'cohen_d', 'd'):
-                            # Convert Cohen's d to two-sample t / Z statistic: t = d * sqrt(n / 4)
-                            return float(val * np.sqrt(max(1.0, n / 4.0)))
+                        return self._standardize_metric_to_z(key, val, stats, n)
                     return val
-                except (ValueError, TypeError):
+                except ValueError as err:
+                    if unscalable_error is None:
+                        unscalable_error = err
+                    continue
+                except TypeError:
                     continue
 
         if p_val is not None and HAS_SCIPY:
@@ -440,6 +496,9 @@ class StatisticalGroundingValidator:
                 return abs(float(sp_stats.norm.ppf(p / 2.0)))
             except (ValueError, TypeError):
                 pass
+
+        if unscalable_error is not None:
+            raise unscalable_error
 
         raise ValueError(
             f"No test statistic found. Expected one of: {self.STATISTIC_KEYS}"

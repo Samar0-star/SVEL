@@ -23,7 +23,10 @@ class NoveltyChecker:
     Uses local embeddings (SentenceTransformers) for privacy and speed.
     """
     def __init__(self, model_name: str = None, threshold: float = 0.85, llm_manager=None, world_model=None):
-        from backend.llm_manager import EMBEDDING_MODEL as _DEFAULT_EMB
+        try:
+            from backend.llm_manager import EMBEDDING_MODEL as _DEFAULT_EMB
+        except ImportError:
+            _DEFAULT_EMB = os.getenv("SVEL_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
         self.base_threshold = threshold
         self.model_name = model_name or _DEFAULT_EMB
         self.history_embeddings = []
@@ -212,7 +215,10 @@ Rules:
 - Return ONLY the JSON.
 """
             try:
-                from backend.llm_manager import TASK_ROUTING_MODEL
+                try:
+                    from backend.llm_manager import TASK_ROUTING_MODEL
+                except ImportError:
+                    TASK_ROUTING_MODEL = "default"
                 model_str = TASK_ROUTING_MODEL[0] if isinstance(TASK_ROUTING_MODEL, tuple) else TASK_ROUTING_MODEL
                 response = self.llm_manager.run(prompt=prompt, model=model_str, temperature=0.0)
                 content = response if isinstance(response, str) else response.get("text", "{}")

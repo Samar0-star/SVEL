@@ -1,34 +1,127 @@
 """
-Execution Cage & Sandbox
-========================
-Provides hermetic Python execution for experiment validation.
-Integrates static AST inspection and runtime network lockdowns.
+Execution Cage & Hermetic Subprocess Sandbox
+============================================
+Provides two-stage isolated Python execution for experiment validation:
+1. Static AST Inspection (blocks dangerous imports, aliased escapes, reflection, destructive OS calls).
+2. Subprocess isolation in an ephemeral temporary workspace with scrubbed environment variables.
 """
 
+from dataclasses import dataclass, field
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
 from typing import Dict, Any, Optional
-from backend.execution.sandbox import GodModeSandbox, SandboxResult
+
 from backend.sandbox.ast_inspector import inspect_code_safety, ASTSafetyViolation
+
+
+@dataclass
+class SandboxResult:
+    """Structured output returned by HermeticSandbox."""
+    success: bool
+    stdout: str = ""
+    stderr: str = ""
+    returncode: int = 0
+    elapsed_seconds: float = 0.0
+    session_id: str = "default_session"
+    error: Optional[str] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+class HermeticSandbox:
+    """
+    Hermetic subprocess sandbox with scrubbed environment (no host API keys leaked)
+    and isolated temporary working directory per execution.
+    """
+
+    def __init__(self, timeout_seconds: int = 15):
+        self.timeout = max(1, int(timeout_seconds))
+
+    def run(self, code_str: str, session_id: str = "default_session") -> SandboxResult:
+        is_safe, violations = inspect_code_safety(code_str)
+        if not is_safe:
+            return SandboxResult(
+                success=False,
+                returncode=-1,
+                session_id=session_id,
+                error=f"AST Safety Cage blocked execution: {'; '.join(violations)}",
+            )
+
+        t0 = time.perf_counter()
+        # OWASP: Strip parent environment secrets while preserving Python module resolution
+        with tempfile.TemporaryDirectory(prefix="svel_sandbox_") as tmpdir:
+            clean_env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "HOME": tmpdir,
+                "TMPDIR": tmpdir,
+                "PYTHONDONTWRITEBYTECODE": "1",
+            }
+            script_path = Path(tmpdir) / "experiment.py"
+            script_path.write_text(code_str, encoding="utf-8")
+            try:
+                proc = subprocess.run(
+                    [sys.executable, str(script_path)],
+                    cwd=tmpdir,
+                    env=clean_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.timeout,
+                )
+                elapsed = time.perf_counter() - t0
+                return SandboxResult(
+                    success=(proc.returncode == 0),
+                    stdout=proc.stdout,
+                    stderr=proc.stderr,
+                    returncode=proc.returncode,
+                    elapsed_seconds=elapsed,
+                    session_id=session_id,
+                    error=None if proc.returncode == 0 else proc.stderr.strip() or f"Exited {proc.returncode}",
+                )
+            except subprocess.TimeoutExpired as exc:
+                elapsed = time.perf_counter() - t0
+                return SandboxResult(
+                    success=False,
+                    stdout=exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or ""),
+                    stderr=exc.stderr.decode() if isinstance(exc.stderr, bytes) else (exc.stderr or ""),
+                    returncode=-1,
+                    elapsed_seconds=elapsed,
+                    session_id=session_id,
+                    error=f"Sandbox timeout after {self.timeout}s",
+                )
+
+    def execute(self, code_str: str, session_id: str = "default_session") -> SandboxResult:
+        """Compatibility alias for callers invoking .execute()."""
+        return self.run(code_str, session_id=session_id)
+
+
+GodModeSandbox = HermeticSandbox
 
 
 class CleanroomExecutionCage:
     """
-    Two-stage deterministic verification cage for generated experiment scripts.
-    1. Static AST Inspection (pre-run)
-    2. Hermetic execution in GodModeSandbox (runtime)
+    Two-stage deterministic verification cage for generated experiment scripts:
+    1. Static AST Inspection (pre-run, raises ASTSafetyViolation on violation)
+    2. Hermetic subprocess execution in HermeticSandbox
     """
 
     def __init__(self, timeout_seconds: int = 15):
         self.timeout = timeout_seconds
-        self.sandbox = GodModeSandbox()
+        self.sandbox = HermeticSandbox(timeout_seconds=timeout_seconds)
 
     def execute_experiment(self, code_str: str, session_id: str = "default_session") -> SandboxResult:
-        # Stage 1: Static AST Safety Check
         is_safe, violations = inspect_code_safety(code_str)
         if not is_safe:
             raise ASTSafetyViolation(f"AST Safety Cage blocked execution: {'; '.join(violations)}")
-
-        # Stage 2: Runtime Sandbox Execution
-        return self.sandbox.execute(code_str, session_id=session_id)
+        return self.sandbox.run(code_str, session_id=session_id)
 
 
-__all__ = ["CleanroomExecutionCage", "SandboxResult", "inspect_code_safety"]
+__all__ = [
+    "CleanroomExecutionCage",
+    "HermeticSandbox",
+    "GodModeSandbox",
+    "SandboxResult",
+    "inspect_code_safety",
+]

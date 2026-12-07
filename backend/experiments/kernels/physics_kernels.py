@@ -198,7 +198,10 @@ class BenettinKernel:
             dydt = np.zeros_like(y_flat)
             dydt[:state_dim] = f0
 
-            # Jacobian-vector products via central differences
+            # Jacobian-vector products via central differences.
+            # Write into column j of dQ_dt so C-order flatten matches Q = Q_flat.reshape(d, d)
+            # where columns v = Q[:, j] evolve via d(Q[:, j])/dt = J(state) @ Q[:, j].
+            dQ_dt = np.zeros((state_dim, state_dim), dtype=float)
             for j in range(state_dim):
                 v = Q[:, j]
                 v_norm = np.linalg.norm(v)
@@ -208,8 +211,9 @@ class BenettinKernel:
                 f_plus  = np.array(system_func(state + epsilon * v_unit, t))
                 f_minus = np.array(system_func(state - epsilon * v_unit, t))
                 dv_dt = v_norm * (f_plus - f_minus) / (2 * epsilon)
-                dydt[state_dim + j * state_dim : state_dim + (j+1) * state_dim] = dv_dt
+                dQ_dt[:, j] = dv_dt
 
+            dydt[state_dim:] = dQ_dt.reshape(-1)
             return dydt
 
         return variational_rhs

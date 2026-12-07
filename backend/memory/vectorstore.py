@@ -25,9 +25,12 @@ logger = logging.getLogger("svel.vectorstore")
 
 # Configuration
 VECTOR_DIR = Path("data/vector_memory")
-# Embedding model — pulled from llm_manager (the single source of truth).
-# Override via SVEL_EMBEDDING_MODEL env var.
-from backend.llm_manager import EMBEDDING_MODEL, EMBEDDING_DIM as _EMBEDDING_DIM
+# Embedding model — pulled from llm_manager when configured, else deterministic env defaults.
+try:
+    from backend.llm_manager import EMBEDDING_MODEL, EMBEDDING_DIM as _EMBEDDING_DIM
+except ImportError:
+    EMBEDDING_MODEL = os.getenv("SVEL_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+    _EMBEDDING_DIM = int(os.getenv("SVEL_EMBEDDING_DIM", "384"))
 
 class VectorStore:
     """

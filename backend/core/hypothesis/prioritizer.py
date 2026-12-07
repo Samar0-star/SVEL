@@ -20,7 +20,10 @@ from backend.core.hypothesis.models import (
     PriorityRanking,
     TestabilityReport
 )
-from backend.llm_manager import PRIORITY_SCORING_MODEL
+try:
+    from backend.llm_manager import PRIORITY_SCORING_MODEL
+except ImportError:
+    PRIORITY_SCORING_MODEL = "default"
 
 logger = logging.getLogger(__name__)
 

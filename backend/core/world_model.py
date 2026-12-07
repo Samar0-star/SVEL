@@ -84,8 +84,10 @@ def get_shared_embedding_model():
             os.environ["TRANSFORMERS_OFFLINE"] = "1"
             os.environ["HF_DATASETS_OFFLINE"] = "1"
             os.environ["HF_HUB_OFFLINE"] = "1"
-            # Model name sourced from llm_manager — the single source of truth.
-            from backend.llm_manager import EMBEDDING_MODEL as _EMB_MODEL
+            try:
+                from backend.llm_manager import EMBEDDING_MODEL as _EMB_MODEL
+            except ImportError:
+                _EMB_MODEL = os.getenv("SVEL_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
             try:
                 _SHARED_EMBEDDING_MODEL = SentenceTransformer(_EMB_MODEL, device=device, local_files_only=True)
             except TypeError:
@@ -721,8 +723,10 @@ class WorldModel:
             pass
         
         # SentenceTransformer is optional - don't fail if unavailable
-        # Model name sourced from llm_manager — the single source of truth.
-        from backend.llm_manager import EMBEDDING_MODEL as _EMB_MODEL
+        try:
+            from backend.llm_manager import EMBEDDING_MODEL as _EMB_MODEL
+        except ImportError:
+            _EMB_MODEL = os.getenv("SVEL_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
         self._embedding_model_name = _EMB_MODEL
         self._embedding_model = None
         

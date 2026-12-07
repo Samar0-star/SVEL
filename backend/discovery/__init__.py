@@ -22,6 +22,18 @@ from backend.discovery.adversarial_executor import (
     AdversarialExecutor
 )
 
+from backend.discovery.discovery_orchestrator import (
+    DiscoverySession,
+    get_discovery_session,
+    SurvivorTier,
+    AttackAxis,
+)
+
+from backend.discovery.failure_patterns import (
+    FailurePatternIndex,
+    get_failure_index
+)
+
 __all__ = [
     # Assumption Graph
     "AssumptionGraph",
@@ -37,8 +49,14 @@ __all__ = [
     "DerivationGate",
     "ConstraintType",
     "REALITY_CONSTRAINTS",
-    # Adversarial Testing
+    # Adversarial & Orchestration
     "AdversarialExecutor",
+    "DiscoverySession",
+    "get_discovery_session",
+    "SurvivorTier",
+    "AttackAxis",
+    "FailurePatternIndex",
+    "get_failure_index",
 ]
 
 

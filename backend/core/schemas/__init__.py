@@ -3,21 +3,31 @@ from .research_plan import PlannedTask, ResearchPlanSchema
 from .hypothesis import ScientificHypothesisSchema, Prediction
 from .experiment import ExperimentProtocolSchema, ExperimentProtocolStep, ExperimentResultSchema, ExperimentMetrics
 from .verdict import RedTeamVerdict, ConsensusVerdictSchema
-from .orchestration import (
-    HypothesisUpdate,
-    AnalysisResult,
-    StrategicAudit,
-    ConsensusVerdict,
-    TaskDecomposition,
-    RoutingDecision,
-)
-from .agents import (
-    FactCheckResult,
-    DocumentExtraction,
-    MLCodeResult,
-    SummaryResult,
-    AnalysisOutput,
-)
+try:
+    from .orchestration import (
+        HypothesisUpdate,
+        AnalysisResult,
+        StrategicAudit,
+        ConsensusVerdict,
+        TaskDecomposition,
+        RoutingDecision,
+    )
+    _HAS_ORCH_SCHEMAS = True
+except ImportError:
+    _HAS_ORCH_SCHEMAS = False
+
+try:
+    from .agents import (
+        FactCheckResult,
+        DocumentExtraction,
+        MLCodeResult,
+        SummaryResult,
+        AnalysisOutput,
+    )
+    _HAS_AGENT_SCHEMAS = True
+except ImportError:
+    _HAS_AGENT_SCHEMAS = False
+
 from .meta import (
     CognitiveModeDecision,
     NoveltyAssessment,
@@ -37,22 +47,26 @@ __all__ = [
     "ExperimentMetrics",
     "RedTeamVerdict",
     "ConsensusVerdictSchema",
-    # Orchestration
-    "HypothesisUpdate",
-    "AnalysisResult",
-    "StrategicAudit",
-    "ConsensusVerdict",
-    "TaskDecomposition",
-    "RoutingDecision",
-    # Specialist Agents
-    "FactCheckResult",
-    "DocumentExtraction",
-    "MLCodeResult",
-    "SummaryResult",
-    "AnalysisOutput",
     # Meta-Reasoning & Discovery
     "CognitiveModeDecision",
     "NoveltyAssessment",
     "TestabilityAssessment",
     "StructuralImpactAssessment",
 ]
+if _HAS_ORCH_SCHEMAS:
+    __all__.extend([
+        "HypothesisUpdate",
+        "AnalysisResult",
+        "StrategicAudit",
+        "ConsensusVerdict",
+        "TaskDecomposition",
+        "RoutingDecision",
+    ])
+if _HAS_AGENT_SCHEMAS:
+    __all__.extend([
+        "FactCheckResult",
+        "DocumentExtraction",
+        "MLCodeResult",
+        "SummaryResult",
+        "AnalysisOutput",
+    ])
