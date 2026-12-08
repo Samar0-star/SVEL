@@ -296,7 +296,7 @@ async def run_mission(
                 metadata={
                     "session_id": mission_id,
                     "domain": domain,
-                    "baseline_llm": "GPT-6 Astra",
+                    "baseline_llm": "gpt-6.2-astra",
                     "survivor_tier": "STRUCTURAL"
                 },
                 survivor_tier="STRUCTURAL"
@@ -309,7 +309,7 @@ async def run_mission(
                 hypotheses=demo_hyps,
                 experiments=demo_exps,
                 survivor_tier="STRUCTURAL",
-                baseline_llm="GPT-6 Astra",
+                baseline_llm="gpt-6.2-astra",
                 runtime_hours=0.25,
                 notebook_path=nb_demo_path
             )

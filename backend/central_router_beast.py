@@ -29,8 +29,8 @@ import inspect
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Callable, Union, Tuple
 
-logger = logging.getLogger("ultron.central_router_beast")
-logger.setLevel(os.getenv("BEAST_LOG_LEVEL", "INFO"))
+logger = logging.getLogger("svel.central_router_beast")
+logger.setLevel(os.getenv("SVEL_LOG_LEVEL") or os.getenv("BEAST_LOG_LEVEL", "INFO"))
 
 logger.debug("CentralRouterBeast: Standard library imports done.")
 logger.debug("CentralRouterBeast: Importing backend.core modules...")
@@ -104,7 +104,7 @@ def _log_research_data(query: str, result: Any,
 from backend.llm_manager import LLMManager
 
 # Trace logging setup
-TRACE_LOG_PATH = os.getenv("ULTRON_TRACE_LOG", "logs/ultron_traces.jsonl")
+TRACE_LOG_PATH = os.getenv("SVEL_TRACE_LOG") or os.getenv("ULTRON_TRACE_LOG") or "logs/svel_traces.jsonl"
 
 def _write_trace(trace: Dict[str, Any]):
     try:

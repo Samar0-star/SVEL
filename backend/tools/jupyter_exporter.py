@@ -102,7 +102,13 @@ class JupyterNotebookExporter:
 
         notebook = self._create_notebook_skeleton()
         session_id = meta.get("session_id", "ULTRON-CAMPAIGN-01")
-        baseline_llm = meta.get("baseline_llm") or os.environ.get("SOVEREIGN_LLM") or os.environ.get("NVIDIA_MODEL") or "z-ai/glm-5.3-flash (NVIDIA NIM)"
+        baseline_llm = (
+            meta.get("baseline_llm")
+            or os.environ.get("SVEL_COMPLEX_MODEL")
+            or os.environ.get("SVEL_MODEL")
+            or os.environ.get("SOVEREIGN_LLM")
+            or "auto"
+        )
         domain = meta.get("domain", "General Discovery")
 
         # 1. Mission Header Cell

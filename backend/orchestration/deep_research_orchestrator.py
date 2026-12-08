@@ -4329,7 +4329,19 @@ Return ONLY valid JSON:
                         "viz_cell_code": cell_code,
                     })
 
-            active_model = getattr(self, "base_model", None) or os.environ.get("SOVEREIGN_LLM") or os.environ.get("NVIDIA_MODEL") or "z-ai/glm-5.3-flash (NVIDIA NIM)"
+            active_model = getattr(self, "base_model", None)
+            if not active_model and getattr(self, "llm_manager", None) and hasattr(self.llm_manager, "get_model"):
+                try:
+                    active_model = self.llm_manager.get_model("deep_synthesis")
+                except Exception:
+                    active_model = None
+            active_model = (
+                active_model
+                or os.environ.get("SVEL_COMPLEX_MODEL")
+                or os.environ.get("SVEL_MODEL")
+                or os.environ.get("SOVEREIGN_LLM")
+                or "auto"
+            )
 
             nb_path = exporter.export_claim_mapped_notebook(
                 title=self.research_question,

@@ -1,70 +1,98 @@
 """
-ULTRON AI Scientist Startup Checks
-Run this script to validate backend health before starting the server.
+SVEL Startup Checks
+===================
+Validate core subsystems (LLM routing, memory/provenance, configuration)
+cleanly in both online (BYOK) and offline/verification-only modes.
 """
-import sys
-import os
-import logging
-import importlib
-from pathlib import Path
 
-# Add project root to path
-sys.path.append(str(Path(__file__).parent.parent))
+from __future__ import annotations
+
+import logging
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict
+
+# Ensure project root is on sys.path when executed as a standalone script
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from backend.llm_manager import LLMManager
 from backend.memory.memory_manager import get_memory_manager
 
-logger = logging.getLogger("startup_checks")
+logger = logging.getLogger("svel.startup_checks")
 
-def check_llm():
-    logger.info("Checking LLM Manager...")
+
+def check_llm(allow_offline: bool = True) -> bool:
+    """Check LLMManager initialization and health without failing offline boot."""
+    logger.info("Checking SVEL LLM Manager...")
     try:
         llm = LLMManager()
         health = llm.health()
-        logger.info(f"LLM Health: {health}")
-        if health["status"] not in ["ok", "degraded"]:
-            return False
-        logger.info(" LLM Manager responsive")
-        return True
+        logger.info("LLM Health: %s", health)
+        status = str(health.get("status", "unknown")).lower()
+        if status == "ok":
+            logger.info("LLM Manager active with configured provider(s).")
+            return True
+        if allow_offline and status in {"degraded", "unconfigured", "offline", "no_keys"}:
+            logger.info("LLM Manager in offline/unconfigured mode (%s); verification-only features ready.", status)
+            return True
+        return False
     except Exception as e:
-        logger.error(f"LLM Manager check failed: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error("LLM Manager check failed: %s", e)
         return False
 
-def check_memory():
-    logger.info("Checking Memory Manager...")
+
+def check_memory() -> bool:
+    """Check MemoryManager and local provenance/vectorstore initialization."""
+    logger.info("Checking SVEL Memory Manager...")
     try:
         mem = get_memory_manager()
         health = mem.health()
-        logger.info(f"Memory Health: {health}")
-        if health["status"] != "ok":
-            logger.warning(f"Memory Manager degraded: {health}")
-        logger.info(" Memory Manager responsive")
+        logger.info("Memory Health: %s", health)
+        if health.get("status") != "ok":
+            logger.warning("Memory Manager degraded: %s", health)
+        logger.info("Memory Manager responsive.")
         return True
     except Exception as e:
-        logger.error(f"Memory Manager check failed: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error("Memory Manager check failed: %s", e)
         return False
 
-def main():
-    logger.info("="*60)
-    logger.info("Starting Avon-1 Startup Checks...")
-    logger.info("="*60)
-    
-    llm_ok = check_llm()
+
+def run_startup_checks(allow_offline: bool = True) -> Dict[str, Any]:
+    """Run all SVEL startup checks and return a structured report."""
+    offline_flag = os.environ.get("SVEL_OFFLINE_TESTS", os.environ.get("ULTRON_OFFLINE_TESTS", "0")) == "1"
+    llm_ok = check_llm(allow_offline=allow_offline or offline_flag)
     mem_ok = check_memory()
-    
-    logger.info("=" *60)
-    if llm_ok and mem_ok:
-        logger.info(" ALL SYSTEMS RESPONSIVE")
-        logger.info("="*60)
-        sys.exit(0)
-    else:
-        logger.error(" SOME SYSTEM CHECKS FAILED")
-        logger.info("="*60)
-        sys.exit(1)
+    return {
+        "llm_ok": llm_ok,
+        "memory_ok": mem_ok,
+        "all_ok": llm_ok and mem_ok,
+    }
+
+
+def main() -> int:
+    if not logging.getLogger().handlers:
+        logging.basicConfig(
+            level=os.getenv("SVEL_LOG_LEVEL", os.getenv("BEAST_LOG_LEVEL", "INFO")),
+            format="%(asctime)s | %(name)s | %(levelname)s | %(message)s",
+        )
+    logger.info("=" * 60)
+    logger.info("Starting SVEL Startup Checks...")
+    logger.info("=" * 60)
+
+    report = run_startup_checks(allow_offline=True)
+
+    logger.info("=" * 60)
+    if report["all_ok"]:
+        logger.info("ALL SVEL CORE SYSTEMS RESPONSIVE")
+        logger.info("=" * 60)
+        return 0
+    logger.error("SOME SVEL SYSTEM CHECKS FAILED")
+    logger.info("=" * 60)
+    return 1
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

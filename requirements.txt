@@ -1,17 +1,40 @@
+# SVEL Core Dependencies (aligned with pyproject.toml)
+# Install core + CLI + BYOK LLM providers: pip install -r requirements.txt (or pip install -e .)
+# For heavy ML/GNN/OCR/web extras, use: pip install -e ".[all]" (or .[ml], .[docs], .[web], .[bio])
+
 # Core Mathematical & Numerical Foundations
 numpy>=1.24.0
 scipy>=1.10.0
-sympy>=1.12.0
 pandas>=2.0.0
+sympy>=1.12.0
 networkx>=3.0
 
-# Type Safety & Architecture Settings
+# Configuration, Validation, Resilience & CLI
 pydantic>=2.0.0
 pydantic-settings>=2.0.0
+PyYAML>=6.0
+python-dotenv>=1.0.0
 tenacity>=8.2.0
+rich>=13.0.0
+python-dateutil>=2.8.2
 
-# Optional Machine Learning & Graph Neural Network Foundations
-# (Uncomment for GNN Oracle Link Prediction & High-Dimensional Semantic Embeddings)
-# torch>=2.0.0
-# torch-geometric>=2.3.0
-# sentence-transformers>=2.2.0
+# BYOK LLM Providers & HTTP/Async Networking
+openai>=1.30.0
+anthropic>=0.30.0
+google-generativeai>=0.7.0
+google-genai>=0.3.0
+httpx>=0.27.0
+requests>=2.31.0
+aiohttp>=3.9.0
+aiofiles>=23.2.0
+
+# Visualization, Imaging, System Diagnostics & Persistence
+Pillow>=10.0.0
+matplotlib>=3.7.0
+seaborn>=0.13.0
+plotly>=5.18.0
+psutil>=5.9.0
+sqlalchemy>=2.0.0
+
+# Testing
+pytest>=7.4.0

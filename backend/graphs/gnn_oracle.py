@@ -65,9 +65,18 @@ try:
     from torch_geometric.data import Data
     TORCH_AVAILABLE = True
 except ImportError:
-    logger.critical(" [GNN-FATAL] PyTorch/PyG NOT FOUND. The Intuition Manifold is physically amputated. Degrading gracefully.")
+    logger.warning(" [GNN-OPTIONAL] PyTorch/PyG not installed. GNN Intuition Manifold disabled; install `svel[ml]` to enable.")
     TORCH_AVAILABLE = False
     DEVICE = None
+    torch = None
+
+    class _MissingTorchModule:
+        pass
+
+    class _MissingTorchNN:
+        Module = _MissingTorchModule
+
+    nn = _MissingTorchNN()
 
 
 # Conditional imports for PyTorch Geometric

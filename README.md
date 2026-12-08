@@ -10,7 +10,7 @@
 
 **Deterministic Physical Reality Gates, Statistical Permutation Cages, and Hermetic Code Verification for AI Scientific Discovery.**
 
-[Quickstart](#-quickstart) • [Verified Empirical Catches](#-verified-empirical-catches) • [Architecture](docs/ARCHITECTURE.md) • [Falsification Engine](docs/FALSIFICATION_ENGINE.md) • [Executed Notebooks](experiments/) • [Audit Dossiers](reports/dossiers/)
+[Install & BYOK](#-install--byok-setup) • [Interactive CLI](#-cli-quickstart) • [Zero-Token Cage](#-zero-token-verification) • [Verified Empirical Catches](#-verified-empirical-catches) • [Architecture](docs/ARCHITECTURE.md) • [Executed Notebooks](experiments/) • [Audit Dossiers](reports/dossiers/)
 
 </div>
 
@@ -18,33 +18,109 @@
 
 ## Core Design Principle
 
-Generative language models routinely invent unphysical hypotheses, invert energy signs, cite non-existent subsets in public datasets, or evade sanity checks through confirmation bias. **SVEL** enforces external, deterministic verification across the full **202-module, 82,285-line Python backend** ([`backend/`](backend/)):
+Generative language models routinely invent unphysical hypotheses, invert energy signs, cite non-existent subsets in public datasets, or evade sanity checks through confirmation bias. **SVEL** enforces external, deterministic verification across its modular Python verification and orchestration backend ([`backend/`](backend/)):
 
 1. **Pre-Experiment Physical Gates** ([`backend/discovery/reality_constraints.py`](backend/discovery/reality_constraints.py)): Rejects over-unity thermodynamics, unphysical ambient-pressure zero-resistance claims, sub-zero Kelvin errors, and fails closed on ungrounded exact numeric claims (`DerivationGate`).
 2. **Physics & Dynamical Systems Kernels** ([`backend/experiments/kernels/physics_kernels.py`](backend/experiments/kernels/physics_kernels.py)): Carnot, Stefan-Boltzmann, and Gibbs bounds (`ThermodynamicKernel`), symplectic Størmer-Verlet / Yoshida integrators, and QR-Benettin Lyapunov spectrum analysis (`BenettinKernel`).
 3. **Adversarial Popperian Falsification & The Morgue** ([`backend/experiments/kernels/falsification_engine.py`](backend/experiments/kernels/falsification_engine.py), [`backend/epistemic/the_morgue.py`](backend/epistemic/the_morgue.py)): Perturbation attacks (outliers, noise, label swaps, dropout), confounding checks, specification curves, and persistent JSONL tombstone storage preventing circular re-proposals.
 4. **Statistical Grounding Validator** ([`backend/core/validation/statistical_grounding.py`](backend/core/validation/statistical_grounding.py)): Non-parametric Monte Carlo permutation testing that rejects raw unscaled continuous metrics (`delta_g`, `rmsd`, `kd`, unstandardized `beta`) fail-closed unless paired with data+resampling, standard error, or exact `p_value`.
 5. **AST Security & Hermetic Subprocess Cage** ([`backend/sandbox/ast_inspector.py`](backend/sandbox/ast_inspector.py), [`backend/sandbox/execution_cage.py`](backend/sandbox/execution_cage.py)): Static AST enforcement blocking aliased `os` escapes, destructive filesystem calls, forbidden builtins/reflection, and isolated subprocess execution with environment secrets stripped.
-6. **Multi-Cycle Research & Discovery Orchestrators** ([`backend/orchestration/deep_research_orchestrator.py`](backend/orchestration/deep_research_orchestrator.py), [`backend/discovery/discovery_orchestrator.py`](backend/discovery/discovery_orchestrator.py)): Coordinates multi-cycle research loops, `DiscoverySession` governance, `AssumptionGraph` pruning, and `FailurePatternIndex` memory.
+6. **Multi-Cycle Research & Discovery Orchestrators** ([`backend/orchestration/deep_research_orchestrator.py`](backend/orchestration/deep_research_orchestrator.py), [`backend/discovery/discovery_orchestrator.py`](backend/discovery/discovery_orchestrator.py)): Coordinates multi-cycle research loops, claim-to-cell Jupyter notebook export ([`backend/tools/jupyter_exporter.py`](backend/tools/jupyter_exporter.py)), and Epistemic Discovery Dossier compilation ([`backend/core/epistemic_dossier.py`](backend/core/epistemic_dossier.py)).
 
 ---
 
-## Quickstart
+## Install & BYOK Setup
 
-Every verification gate, empirical audit, notebook, and unit test runs locally with zero external API keys:
+Install SVEL in editable mode (exposes the `svel` and `svel-verify` CLI entry points):
 
 ```bash
 git clone https://github.com/Samar0-star/SVEL.git
 cd SVEL
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
 
-# 1. Run deterministic verification cage demo (Reality gates, Lorenz Lyapunov, AST sandbox, SKEMPI 2AJF falsification)
-python3 demo_verification_cage.py
+*(Optional heavy ML/PDF/bio extras: `pip install -e ".[ml]"` or `pip install -e ".[all]"`.)*
 
-# 2. Reproduce all 4 empirical dataset audits from raw files in data/
+### Bring Your Own Key (BYOK) & Smart Tiered Routing
+
+SVEL requires **only ONE API key** from any supported provider. Complex scientific tasks (`hypothesis_generation`, `decomposition`, `deep_synthesis`, `code_generation`, `consensus`) automatically route to your provider's frontier **Complex** tier, while lightweight tasks (`routing`, `summarization`, `fact_checking`, `qa`, `search_query`) route to the **Normal/Fast** tier:
+
+| Provider | Env Variable | Default Complex Tier | Default Normal/Fast Tier |
+| :--- | :--- | :--- | :--- |
+| **Anthropic** | `ANTHROPIC_API_KEY` | `claude-fable-5-2` / `claude-opus-5-5` | `claude-sonnet-5-5` / `claude-haiku-5-5` |
+| **Google (Gemini)** | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | `gemini-4-neon` / `gemini-4-carbon` | `gemini-4-hydrogen` |
+| **OpenAI** | `OPENAI_API_KEY` | `gpt-6.2-astra` | `gpt-6.2-sol` |
+| **OpenRouter** | `OPENROUTER_API_KEY` | `openai/gpt-6.2-astra` (`anthropic/claude-opus-5.5`) | `google/gemini-4-hydrogen` (`openai/gpt-6.2-sol`) |
+
+When you run `svel` for the first time with no configured key (or run `svel --setup`), the interactive onboarding wizard:
+1. Prompts you to pick a provider (`1`–`4`) and paste a **masked** API key (never logged or committed).
+2. Displays the provider's pre-configured **Complex** vs **Normal** models and lets you press `Enter` for tiered auto-routing or enter custom model IDs.
+3. Saves configuration cleanly to `~/.svel/.env` (`chmod 600`), `./.env` (gitignored), or keeps it session-only in memory.
+
+You can also configure via `.env` manually using [`.env.example`](.env.example), or override tiers via `SVEL_PRIMARY_PROVIDER`, `SVEL_COMPLEX_MODEL`, and `SVEL_FAST_MODEL`.
+
+---
+
+## CLI Quickstart
+
+### 1. Interactive Session (`svel> `)
+
+```bash
+svel
+```
+
+Built-in slash commands inside `svel> `:
+
+| Command | Description |
+| :--- | :--- |
+| `/help` | Show available commands and usage |
+| `/keys` | Switch or update your BYOK provider and API key |
+| `/model [complex] [normal]` | Inspect or update Complex & Normal/Fast model routing |
+| `/status` | Show active provider, masked key, model tiers, health, and latest outputs |
+| `/doctor` | Run zero-token system, dependency, backend, and provider diagnostics |
+| `/verify <file_or_claim>` | Run zero-token reality, derivation, or AST security checks |
+| `/exit` | Exit interactive mode |
+
+### 2. One-Shot Research Campaign + Live Notebook & Report Flow
+
+```bash
+svel "Investigate thermodynamic determinants of spike-receptor mutations" \
+  --domain biology \
+  --hours 2.0 \
+  --cycles 4
+```
+
+Every campaign connects directly to `DeepResearchOrchestrator` (`hypothesis generation -> experiment design -> verification gates -> executed .ipynb notebook -> epistemic dossier`), streams phase progress to your terminal, and prints the generated output paths:
+- **Master Jupyter Notebook (`.ipynb`)**: `reports/notebooks/<mission>_master.ipynb` (1-to-1 claim-to-cell mapping with executable code, PoW SHA-256 hashes, SciPy stats, and Plotly figures)
+- **Epistemic Discovery Dossier (`.md` & `.json`)**: `reports/discovery_dossier_<mission>.md` and `.json`
+
+---
+
+## Zero-Token Verification
+
+Every verification gate, empirical audit, notebook check, and unit test runs locally with **zero API keys**:
+
+```bash
+# 1. System & provider diagnostics
+svel doctor
+
+# 2. Verify a scientific claim or Python/notebook file deterministically (0 LLM tokens)
+svel verify "Thermoelectric cell achieving over-unity efficiency of 108% at T_H=500 K and T_C=300 K"
+svel verify backend/sandbox/execution_cage.py
+
+# 3. Smoke-test end-to-end orchestrator artifact generation (notebook + dossier) without API keys
+svel "Test hypothesis verification pipeline" --dry-run
+
+# 4. Run full deterministic verification cage (Reality gates, Lorenz Lyapunov, AST sandbox, SKEMPI 2AJF)
+svel-verify
+# or: python3 demo_verification_cage.py
+
+# 5. Reproduce all 4 empirical dataset audits from raw files in data/
 python3 benchmarks/run_verified_audits.py
 
-# 3. Run full Pytest suite (14 unit & end-to-end integration tests)
+# 6. Run full Pytest suite
 python3 -m pytest -v
 ```
 
@@ -101,7 +177,13 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 ├── LICENSE
 ├── pyproject.toml
 ├── requirements.txt
-├── demo_verification_cage.py          # Standalone zero-token cage & kernel runner
+├── .env.example                       # Zero-secret BYOK & tiered model template
+├── demo_verification_cage.py          # Standalone zero-token cage & kernel runner (`svel-verify`)
+├── svel/                              # Interactive developer/scientist CLI package (`svel`)
+│   ├── __init__.py
+│   ├── __main__.py
+│   ├── cli.py                         # Interactive REPL, slash commands, one-shot & zero-token CLI
+│   └── onboarding.py                  # Masked BYOK wizard, Smart Tiered Model routing, .env persistence
 ├── benchmarks/
 │   ├── run_verified_audits.py         # Reproducible 4-dataset audit pipeline
 │   └── verified_audit_results.json    # Canonical audit output metrics
@@ -109,9 +191,9 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 │   ├── test_imports_and_security.py   # Full backend/ import + AST/sandbox security tests
 │   ├── test_physics_and_validation.py # Benettin, Thermo, Grounding, Reality, Morgue tests
 │   └── test_verified_audits_and_cage.py
-├── backend/                           # Full Ultron/SVEL verification & discovery architecture (202 core .py modules, 82K+ LOC)
+├── backend/                           # Full SVEL verification & discovery architecture
 │   ├── cli.py, config.py, config_beast.py, central_router_beast.py
-│   ├── llm_manager.py, nvidia_nim_manager.py, startup_checks.py, Dockerfile
+│   ├── llm_manager.py, startup_checks.py, Dockerfile
 │   ├── agents/                        # Research, Experiment, Fact-Checker, Red-Team, QA, ProtocolValidator, Writer agents
 │   ├── core/                          # world_model, discovery_rigor, meta_reasoning, task_decomposer, safety/, validation/, schemas/, hypothesis/, state/, persistence/
 │   ├── discovery/                     # discovery_orchestrator, reality_constraints, assumption_graph, failure_patterns
@@ -125,7 +207,7 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 │   ├── orchestration/                 # deep_research_orchestrator, discovery orchestration loops
 │   ├── sandbox/                       # ast_inspector, execution_cage
 │   ├── skills/                        # Scientific domain skills & verification playbooks
-│   ├── tools/                         # arxiv, biorxiv, pubmed, pdb_fetcher, code_executor, scholar_nexus, viz_ai_coder
+│   ├── tools/                         # arxiv, biorxiv, pubmed, pdb_fetcher, code_executor, scholar_nexus, viz_ai_coder, jupyter_exporter
 │   ├── ui/                            # terminal_dashboard
 │   └── utils/                         # json_repair & helpers
 ├── data/                              # 2ajf.pdb, 6lzg.pdb, 6m0j.pdb, skempi_v2.csv, starr_rbd_dms_2020.csv, fusion_mhd_stability.csv, superconduct.zip

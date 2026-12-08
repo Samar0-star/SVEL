@@ -1,10 +1,42 @@
+# OS & Editor
 .DS_Store
-*.pyc
-__pycache__/
-.pytest_cache/
-*.env
-*.env.*
-.env
-*.log
 .vscode/
 .idea/
+
+# Python & Packaging
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Secrets & Local User Config (NEVER commit real keys)
+.env
+.env.*
+!.env.example
+*.env
+.svel/
+
+# Runtime Artifacts, Logs, Outputs, Caches & Temp DBs
+*.log
+logs/
+outputs/
+artifacts/
+tmp/
+*.tmp
+*.bak
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.godzilla_cache/
+.paper_cache/
+.summarizer_cache/
+data/provenance/
+data/vector_memory/
