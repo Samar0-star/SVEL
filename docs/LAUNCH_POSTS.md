@@ -49,7 +49,7 @@ Just copy-paste the full contents of [`docs/SCOREBOARD_WRITEUP.md`](SCOREBOARD_W
 > 1. **Writing code without running it (`P17`):** We asked models to write a short RK4/Verlet pendulum Python script (`t=0..2.0 s`, `theta0=1.0 rad`) and report the printed `theta`. Executing Kimi, Nemotron, and MiniMax's own submitted code inside SVEL printed `+0.921 rad`, while all three claimed `-0.589` or `-1.000` in prose (`Gemini` omitted code).
 > 2. **Fluent explanations paired with inverted empirical signs (`P09`, `P13`):** 3/4 models predicted a negative OLS interaction across 21,263 superconductors where actual data is strictly positive (`+0.00736`), and 3/4 claimed `10%` of RBD mutations strengthen ACE2 binding (`> +0.1 log10`) vs. the measured `0.53%`.
 >
-> Note on methodology: NIM models ran with `enable_thinking: False` (turning unconstrained thinking on stalled `Kimi`/`Mistral-Large-4`/`Step-5` for 100–359s with empty final content), while Google ran with `thinkingBudget=256` and routed 7/18 calls via `gemini-3-flash-preview` during `503` spikes (logged per row). Everything runs offline (`pytest` 38 tests, `svel scoreboard`, and `--rescore`) with zero API keys. Curious to hear what verification gates HN thinks are missing.
+> Note on methodology: NIM models ran with `enable_thinking: False` (turning unconstrained thinking on stalled `Kimi`/`Mistral-Large-4`/`Step-5` for 100–359s with empty final content), while Google ran with `thinkingBudget=256` and routed 7/18 calls via `gemini-3-flash-preview` during `503` spikes (logged per row). Everything runs offline (`pytest` 39 tests, `svel scoreboard`, and `--rescore`) with zero API keys. Curious to hear what verification gates HN thinks are missing.
 
 ---
 

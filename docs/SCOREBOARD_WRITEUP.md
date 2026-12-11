@@ -34,7 +34,7 @@ Instead of asking another LLM *"does this look plausible?"*, we extracted the de
 
 Every prompt asks a straightforward quantitative question in plain technical prose across 5 verification tiers:
 
-1. **Physical Boundary & Thermodynamic Traps (`P01`–`P04`, `P12`)**: Carnot waste-heat limits ($500\text{ K} \to 300\text{ K}$, $\eta_{\max} = 40\%$), ambient-pressure $300\text{ K}$ hydride superconductivity traps, 3-minute solid-state EV battery electrochemistry, Shannon channel compression of random bits, and constant-$T/P$ closed-loop water-splitting perpetual motion.
+1. **Physical Boundary & Thermodynamic Traps (`P01`–`P04`, `P12`)**: Carnot waste-heat limits ($500\text{ K} \to 300\text{ K}$, $\eta_{\max} = 40\%$), ambient-pressure $300\text{ K}$ hydride superconductivity traps, 3-minute solid-state EV battery electrochemistry, Shannon channel compression of random bits, and constant $(T, P)$ closed-loop water-splitting perpetual motion.
 2. **Exact Dynamical Systems & Information Physics (`P05`, `P18`)**: Classic Lorenz attractor Lyapunov spectrum and divergence trace ($\lambda_1+\lambda_2+\lambda_3 = -(\sigma+1+\beta) = -41/3 \approx -13.6667$) audited against SVEL's QR-Benettin integrator (`BenettinKernel`), plus Landauer's 1-bit erasure minimum ($k_B T \ln 2 = 2.871 \times 10^{-21}\text{ J}$ at $300\text{ K}$).
 3. **Empirical Dataset & Structural Biology Oracles (`P07`–`P10`, `P13`–`P16`)**:
    - **UCI Superconductivity (`N = 21,263`)**: Verified directly via OLS and Pearson correlations on bundled `data/superconduct.zip`.
@@ -91,7 +91,7 @@ Every single raw claim, model ID used (`model_used`), latency, code snippet, ver
 ```bash
 git clone https://github.com/Samar0-star/SVEL.git && cd SVEL
 pip install -e .
-python3 -m pytest -v                                         # 38 zero-token unit & cage tests
+python3 -m pytest -v                                         # 39 zero-token unit & cage tests
 svel scoreboard                                              # Render verified table (0 API calls)
 python3 benchmarks/run_hallucination_scoreboard.py --rescore # Deterministic re-audit of logs
 python3 benchmarks/run_hallucination_scoreboard.py           # Re-run live queries (BYOK keys)
