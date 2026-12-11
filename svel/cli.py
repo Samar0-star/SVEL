@@ -670,7 +670,7 @@ def _handle_model_command(arg: str, console: Any = None, input_fn=None) -> None:
     rt = get_active_runtime_summary()
     provider_id = rt["provider"]
     if provider_id == "unconfigured":
-        provider_id = "anthropic"
+        provider_id = "nvidia"
 
     parts = arg.strip().split()
     if parts:
@@ -850,7 +850,7 @@ Examples:
     )
     parser.add_argument("prompt", nargs="?", default=None, help="Scientific task/prompt for one-shot mode.")
     parser.add_argument("--setup", action="store_true", help="Run the interactive BYOK & model setup wizard.")
-    parser.add_argument("--provider", type=str, default=None, help="Override provider (anthropic, gemini, openai, openrouter).")
+    parser.add_argument("--provider", type=str, default=None, help="Override provider (nvidia, anthropic, gemini, openai, openrouter).")
     parser.add_argument("--model", type=str, default=None, help="Override Complex/Frontier model ID.")
     parser.add_argument("--fast-model", type=str, default=None, help="Override Normal/Fast model ID.")
     parser.add_argument("--domain", type=str, default="general", help="Scientific domain (e.g. biology, ml, physics, chemistry, general).")
@@ -870,7 +870,7 @@ def _apply_cli_overrides(args: argparse.Namespace) -> None:
     if not (args.provider or args.model or args.fast_model):
         return
     rt = get_active_runtime_summary()
-    target_provider = args.provider or (rt["provider"] if rt["provider"] != "unconfigured" else "anthropic")
+    target_provider = args.provider or (rt["provider"] if rt["provider"] != "unconfigured" else "nvidia")
     if get_provider_spec(target_provider) is None:
         raise ValueError(f"Unsupported provider: {target_provider!r}")
     apply_runtime_config(

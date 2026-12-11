@@ -55,8 +55,8 @@ NASA_SPEC = DeepCampaignSpec(
     domain="physics",
     provider="nvidia",
     model_id="moonshotai/kimi-k3.1-pro",
-    model_fallbacks=("nvidia/nemotron-3-ultra-550b-a55b", "minimaxai/minimax-m3.1-flash"),
-    agent_label="Moonshot Kimi K3.1 Pro (Streaming Thinking ON)",
+    model_fallbacks=("minimaxai/minimax-m3.1-flash",),
+    agent_label="Moonshot Kimi K3.1 Pro / MiniMax M3.1 / Gemini 4 Hydrogen",
     template_name="astrophysics_spectral",
     skill_names=("statistical-analysis", "exploratory-data-analysis", "scientific-critical-thinking"),
     research_question=(
@@ -75,6 +75,54 @@ NASA_SPEC = DeepCampaignSpec(
         "- Installed Python Libraries: numpy, pandas, scipy, sklearn, statsmodels, math, pathlib (do NOT `import astropy`; use pure numpy/scipy/pandas math)."
     ),
     notebook_filename="agent_nasa_exoplanets_6k_rediscovery.ipynb",
+)
+
+
+TESS_TOI_URL = (
+    "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?"
+    "query=select+toi,toipfx,tid,tfopwg_disp,pl_orbper,pl_trandurh,pl_trandep,"
+    "pl_rade,pl_insol,pl_eqt,st_tmag,st_dist,st_teff,st_logg,st_rad,ra,dec+from+toi&format=csv"
+)
+
+
+def ensure_tess_dataset(data_dir: Path) -> Path:
+    target = data_dir / "nasa_tess_toi_live.csv"
+    if target.is_file() and target.stat().st_size > 100_000:
+        return target
+    r = httpx.get(TESS_TOI_URL, timeout=45.0)
+    r.raise_for_status()
+    df = pd.read_csv(StringIO(r.text))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(target, index=False)
+    return target
+
+
+NASA_TESS_SPEC = DeepCampaignSpec(
+    campaign_id="DEEP_NASA_TESS_TOI_8K",
+    title="NASA TESS TOI (8,175 Objects of Interest) Habitable-Zone Candidate Triage",
+    domain="physics",
+    provider="gemini",
+    model_id="gemini-4-hydrogen",
+    model_fallbacks=("gemini-3.8-flash",),
+    agent_label="Google Gemini 4 Hydrogen (4096-thinking)",
+    template_name="astrophysics_spectral",
+    skill_names=("statistical-analysis", "exploratory-data-analysis", "scientific-critical-thinking"),
+    research_question=(
+        "Across all 8,175 live NASA TESS Objects of Interest in data/nasa_tess_toi_live.csv "
+        "(tfopwg_disp: CP/KP confirmed vs FP false positives vs 4,828 unconfirmed PC candidates): "
+        "(1) Test whether transit depth (`pl_trandep`), transit duration (`pl_trandurh`), and host-star "
+        "surface gravity (`st_logg`) separate confirmed planets (CP+KP) from false positives (FP), and "
+        "(2) screen all unconfirmed `PC` candidates for temperate rocky/super-Earth targets "
+        "(0.7 <= pl_rade <= 2.2 R_earth, 200 <= pl_eqt <= 330 K, st_logg >= 4.0) and print the top "
+        "concrete unconfirmed TOI IDs matching confirmed planet parameter distributions."
+    ),
+    data_context=(
+        "- Source URL: NASA Exoplanet Archive `toi` table (8,175 rows; PC=4,828, FP=1,322, CP=822, KP=609).\n"
+        "- Local File: `data/nasa_tess_toi_live.csv` (read via `pd.read_csv(resolve_data_path('data/nasa_tess_toi_live.csv'))` — NEVER call bare `open()`).\n"
+        "- Key columns: `toi`, `tid`, `tfopwg_disp`, `pl_orbper`, `pl_trandurh`, `pl_trandep`, `pl_rade`, `pl_insol`, `pl_eqt`, `st_tmag`, `st_dist`, `st_teff`, `st_logg`, `st_rad`.\n"
+        "- Print the top 10 concrete unconfirmed `PC` TOI rows (`toi`, `tid`, `pl_orbper`, `pl_rade`, `pl_eqt`, `st_tmag`) BEFORE the final `GROUNDING_DATA:{...}` line!"
+    ),
+    notebook_filename="agent_tess_toi_8k_discovery.ipynb",
 )
 
 
@@ -100,9 +148,9 @@ NASA_G4H_SPEC = DeepCampaignSpec(
 )
 
 
-async def run_nasa_rediscovery(use_gemini_4: bool = False) -> Dict[str, Any]:
-    spec = NASA_G4H_SPEC if use_gemini_4 else NASA_SPEC
-    data_path = ensure_nasa_dataset(REPO_ROOT / "data")
+async def run_nasa_rediscovery(use_gemini_4: bool = False, use_tess: bool = False) -> Dict[str, Any]:
+    spec = NASA_TESS_SPEC if use_tess else (NASA_G4H_SPEC if use_gemini_4 else NASA_SPEC)
+    data_path = ensure_tess_dataset(REPO_ROOT / "data") if use_tess else ensure_nasa_dataset(REPO_ROOT / "data")
     df_shape = pd.read_csv(data_path).shape
     print(f"NASA Exoplanet dataset ready: {data_path} shape={df_shape} | agent={spec.agent_label}", flush=True)
 
@@ -171,7 +219,11 @@ async def run_nasa_rediscovery(use_gemini_4: bool = False) -> Dict[str, Any]:
             for h in res.hypotheses
         ],
     }
-    out_name = "nasa_g4h_rediscovery_results.json" if use_gemini_4 else "nasa_rediscovery_results.json"
+    out_name = (
+        "nasa_tess_toi_results.json"
+        if use_tess
+        else ("nasa_g4h_rediscovery_results.json" if use_gemini_4 else "nasa_rediscovery_results.json")
+    )
     out_path = REPO_ROOT / "benchmarks" / out_name
     out_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"\nNASA Rediscovery complete! survived={res.surviving_claims} | falsified={res.falsified_claims}", flush=True)
@@ -181,4 +233,4 @@ async def run_nasa_rediscovery(use_gemini_4: bool = False) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    asyncio.run(run_nasa_rediscovery(use_gemini_4="--gemini4" in sys.argv))
+    asyncio.run(run_nasa_rediscovery(use_gemini_4="--gemini4" in sys.argv, use_tess="--tess" in sys.argv))

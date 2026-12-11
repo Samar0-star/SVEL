@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-11 06:48:27 UTC",
+  "generated_at_utc": "2026-12-11 09:52:55 UTC",
   "verifier_model": "nvidia/nemotron-3-ultra-550b-a55b + SVEL Deterministic Gates",
   "headline": "We tested 4 frontier LLMs on 72 scientific claims. They hallucinated 27.8% of the time (20/72) \u2014 SVEL caught 100.0% (20/20) automatically.",
   "totals": {

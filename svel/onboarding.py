@@ -52,41 +52,51 @@ class ProviderSpec:
 PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
     ProviderSpec(
         index="1",
+        provider_id="nvidia",
+        display_name="NVIDIA NIM",
+        env_var="NVIDIA_API_KEY",
+        alt_env_vars=("NVIDIA_NIM_API_KEY",),
+        default_complex_model="moonshotai/kimi-k3.1-pro",
+        default_fast_model="moonshotai/kimi-k3.1-pro",
+        notes="Frontier reasoning (moonshotai/kimi-k3.1-pro, low thinking + SSE streaming)",
+    ),
+    ProviderSpec(
+        index="2",
         provider_id="anthropic",
         display_name="Anthropic",
         env_var="ANTHROPIC_API_KEY",
         alt_env_vars=(),
-        default_complex_model="claude-fable-5-2",
+        default_complex_model="claude-opus-5-5",
         default_fast_model="claude-sonnet-5-5",
-        notes="Frontier reasoning (claude-fable-5-2 / claude-opus-5-5) + fast tier (claude-sonnet-5-5 / claude-haiku-5-5)",
+        notes="Frontier reasoning (claude-opus-5-5 / claude-fable-5-2) + fast tier (claude-sonnet-5-5)",
     ),
     ProviderSpec(
-        index="2",
+        index="3",
         provider_id="gemini",
         display_name="Google (Gemini)",
         env_var="GEMINI_API_KEY",
         alt_env_vars=("GOOGLE_API_KEY",),
-        default_complex_model="gemini-4-neon",
+        default_complex_model="gemini-4-hydrogen",
         default_fast_model="gemini-4-hydrogen",
-        notes="Honors GEMINI_API_KEY and GOOGLE_API_KEY",
+        notes="Honors GEMINI_API_KEY and GOOGLE_API_KEY (gemini-4-hydrogen)",
     ),
     ProviderSpec(
-        index="3",
+        index="4",
         provider_id="openai",
         display_name="OpenAI",
         env_var="OPENAI_API_KEY",
         alt_env_vars=(),
-        default_complex_model="gpt-6.2-astra",
+        default_complex_model="gpt-6.2-sol",
         default_fast_model="gpt-6.2-sol",
-        notes="Frontier reasoning (gpt-6.2-astra) + fast tier (gpt-6.2-sol)",
+        notes="Frontier reasoning & fast synthesis (gpt-6.2-sol / gpt-6.2-astra)",
     ),
     ProviderSpec(
-        index="4",
+        index="5",
         provider_id="openrouter",
         display_name="OpenRouter",
         env_var="OPENROUTER_API_KEY",
         alt_env_vars=(),
-        default_complex_model="openai/gpt-6.2-astra",
+        default_complex_model="openai/gpt-6.2-sol",
         default_fast_model="google/gemini-4-hydrogen",
         notes="Unified OpenAI-compatible gateway (openrouter.ai/api/v1)",
     ),
@@ -98,6 +108,9 @@ for _spec in PROVIDER_SPECS:
     _PROVIDER_BY_KEY[_spec.provider_id] = _spec
     _PROVIDER_BY_KEY[_spec.display_name.lower()] = _spec
 _PROVIDER_BY_KEY["google"] = _PROVIDER_BY_KEY["gemini"]
+_PROVIDER_BY_KEY["nim"] = _PROVIDER_BY_KEY["nvidia"]
+_PROVIDER_BY_KEY["nvidia-nim"] = _PROVIDER_BY_KEY["nvidia"]
+_PROVIDER_BY_KEY["nvidia_nim"] = _PROVIDER_BY_KEY["nvidia"]
 
 SVEL_HOME_DIR = Path.home() / ".svel"
 SVEL_HOME_ENV = SVEL_HOME_DIR / ".env"
@@ -151,8 +164,8 @@ def get_provider_defaults(provider_id: str) -> Tuple[str, str]:
     falling back to `PROVIDER_SPECS`.
     """
     spec = get_provider_spec(provider_id)
-    fallback_complex = spec.default_complex_model if spec else "gpt-6.2-astra"
-    fallback_fast = spec.default_fast_model if spec else "gpt-6.2-sol"
+    fallback_complex = spec.default_complex_model if spec else "moonshotai/kimi-k3.1-pro"
+    fallback_fast = spec.default_fast_model if spec else "moonshotai/kimi-k3.1-pro"
     canon_id = spec.provider_id if spec else provider_id.lower().strip()
 
     try:
@@ -593,11 +606,11 @@ def run_onboarding(
 
         spec: Optional[ProviderSpec] = None
         for _ in range(3):
-            choice = ask("Select provider [1-4] (default 1 - Anthropic): ").strip() or "1"
+            choice = ask("Select provider [1-5] (default 1 - NVIDIA NIM): ").strip() or "1"
             spec = get_provider_spec(choice)
             if spec is not None:
                 break
-            msg = f"Invalid provider selection: {choice!r}. Please choose 1-4."
+            msg = f"Invalid provider selection: {choice!r}. Please choose 1-5."
             console.print(f"[red]{msg}[/]") if use_rich else print(msg)
 
         if spec is None:
@@ -653,6 +666,9 @@ def run_onboarding(
             "SVEL_MODEL": complex_model,
             "SVEL_FAST_MODEL": fast_model,
         }
+        if spec.provider_id == "nvidia":
+            env_payload["SVEL_THINKING_EFFORT"] = "low"
+            os.environ["SVEL_THINKING_EFFORT"] = "low"
         if save_choice in ("1", "home", "~/.svel/.env"):
             saved_path = save_env_config("home", env_payload, cwd=cwd, home_env=home_env)
             saved_location = str(saved_path)

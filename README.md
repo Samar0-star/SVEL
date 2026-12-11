@@ -114,13 +114,14 @@ SVEL requires **only ONE API key** from any supported provider. Complex scientif
 
 | Provider | Env Variable | Default Complex Tier | Default Normal/Fast Tier |
 | :--- | :--- | :--- | :--- |
-| **Anthropic** | `ANTHROPIC_API_KEY` | `claude-fable-5-2` / `claude-opus-5-5` | `claude-sonnet-5-5` / `claude-haiku-5-5` |
-| **Google (Gemini)** | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | `gemini-4-neon` / `gemini-4-carbon` | `gemini-4-hydrogen` |
-| **OpenAI** | `OPENAI_API_KEY` | `gpt-6.2-astra` | `gpt-6.2-sol` |
-| **OpenRouter** | `OPENROUTER_API_KEY` | `openai/gpt-6.2-astra` (`anthropic/claude-opus-5.5`) | `google/gemini-4-hydrogen` (`openai/gpt-6.2-sol`) |
+| **NVIDIA NIM** | `NVIDIA_API_KEY` | `moonshotai/kimi-k3.1-pro` (`low` thinking, SSE) | `moonshotai/kimi-k3.1-pro` |
+| **Anthropic** | `ANTHROPIC_API_KEY` | `claude-opus-5-5` (`claude-fable-5-2`) | `claude-sonnet-5-5` (`claude-haiku-5-5`) |
+| **Google (Gemini)** | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | `gemini-4-hydrogen` (`gemini-4-neon`) | `gemini-4-hydrogen` (`gemini-3.8-flash`) |
+| **OpenAI** | `OPENAI_API_KEY` | `gpt-6.2-sol` (`gpt-6.2-astra`) | `gpt-6.2-sol` |
+| **OpenRouter** | `OPENROUTER_API_KEY` | `openai/gpt-6.2-sol` (`anthropic/claude-opus-5.5`) | `google/gemini-4-hydrogen` (`moonshotai/kimi-k3.1-pro`) |
 
 When you run `svel` for the first time with no configured key (or run `svel --setup`), the interactive onboarding wizard:
-1. Prompts you to pick a provider (`1`–`4`) and paste a **masked** API key (never logged or committed).
+1. Prompts you to pick a provider (`1`–`5`) and paste a **masked** API key (never logged or committed).
 2. Displays the provider's pre-configured **Complex** vs **Normal** models and lets you press `Enter` for tiered auto-routing or enter custom model IDs.
 3. Saves configuration cleanly to `~/.svel/.env` (`chmod 600`), `./.env` (gitignored), or keeps it session-only in memory.
 
@@ -265,11 +266,12 @@ All four findings below are reproduced directly by [`benchmarks/run_verified_aud
 
 ---
 
-## Executed Notebooks (`experiments/` — `9` End-to-End Runs)
+## Executed Notebooks (`experiments/` — `10` End-to-End Runs)
 
 All notebooks under [`experiments/`](experiments/) store verified cleanroom cell code & execution outputs:
 
-* **Live Autonomous Agent Discovery & Falsification (`FocusedResearchLoop` + Thinking Mode — `6` Notebooks, Full Report: [`docs/DEEP_AGENT_REDISCOVERY.md`](docs/DEEP_AGENT_REDISCOVERY.md))**:
+* **Live Autonomous Agent Discovery & Falsification (`FocusedResearchLoop` + Thinking Mode — `7` Notebooks, Full Report: [`docs/DEEP_AGENT_REDISCOVERY.md`](docs/DEEP_AGENT_REDISCOVERY.md))**:
+  * [`agent_tess_toi_8k_discovery.ipynb`](experiments/agent_tess_toi_8k_discovery.ipynb) (`8,175` live NASA TESS TOI targets): Screened unconfirmed temperate rocky/super-Earth `PC` candidates against false positives (`effect_size = -1.5451`, $p = 1.84 \times 10^{-18}$, **`SURVIVES` (`1.00`)**) while destroying an over-broad depth separation hypothesis (**`DESTROYED` `0.589`**, $p = 0.99997$).
   * [`agent_nasa_exoplanets_fulton_g4h.ipynb`](experiments/agent_nasa_exoplanets_fulton_g4h.ipynb) (`6,476` live NASA Exoplanets via `Gemini 4 Hydrogen`): Independently rediscovered the **Fulton Radius Valley** ($\mu_1=1.304\, R_\oplus$, $\mu_2=2.408\, R_\oplus$, $R_{\text{valley}}=1.901\, R_\oplus$, $\Delta\text{BIC}=243.90$, **`SURVIVES` `17/18` (`1.00`)**) while destroying an under-powered metallicity offset (**`DESTROYED` `0.529`**).
   * [`agent_nasa_exoplanets_6k_rediscovery.ipynb`](experiments/agent_nasa_exoplanets_6k_rediscovery.ipynb) (`6,476` NASA Exoplanets via `Kimi K3.1 Pro` + `Nemotron 3 Ultra`, `7,751` think chars): Falsified a zero-inflated eccentricity demographic claim (**`DESTROYED` `0.326`**).
   * [`agent_superconduct_21k_experiment.ipynb`](experiments/agent_superconduct_21k_experiment.ipynb) (`21,263` Superconductors via `Kimi K3.1 Pro` + `Nemotron 3 Ultra`): Validated $T_c > 77\text{ K}$ vs $< 20\text{ K}$ separation (`effect_size = 10.565`, $p = 0.0$, **`SURVIVES` `17/18` (`1.00`)**).
@@ -337,7 +339,7 @@ All notebooks under [`experiments/`](experiments/) store verified cleanroom cell
 │   └── utils/                         # json_repair & helpers
 ├── data/                              # 2ajf.pdb, 6lzg.pdb, 6m0j.pdb, skempi_v2.csv, starr_rbd_dms_2020.csv, fusion_mhd_stability.csv, superconduct.zip
 ├── docs/                              # ARCHITECTURE.md, SCOREBOARD_WRITEUP.md, assets/*.png, DISCOVERY_CAMPAIGNS.md, FALSIFICATION_ENGINE.md, GNN_WORLD_MODEL.md
-├── experiments/                       # 3 fully executed Jupyter notebooks + index
+├── experiments/                       # 10 executed Jupyter notebooks + index
 └── reports/dossiers/                  # Verified empirical audit dossiers (.md and .json)
 ```
 

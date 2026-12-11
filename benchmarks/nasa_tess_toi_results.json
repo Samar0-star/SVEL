@@ -1,0 +1,59 @@
+{
+  "campaign_id": "DEEP_NASA_TESS_TOI_8K",
+  "title": "NASA TESS TOI (8,175 Objects of Interest) Habitable-Zone Candidate Triage",
+  "dataset_url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,discoverymethod,disc_year,pl_orbper,pl_orbsmax,pl_rade,pl_bmasse,pl_orbeccen,pl_eqt,pl_insol,st_teff,st_rad,st_mass,st_met,st_logg,sy_dist+from+pscomppars&format=csv",
+  "dataset_rows": 8175,
+  "domain": "physics",
+  "agent_label": "Google Gemini 4 Hydrogen (4096-thinking)",
+  "models_used": [
+    "gemini-3.8-flash",
+    "gemini-4-hydrogen"
+  ],
+  "llm_calls": 3,
+  "total_thinking_chars": 0,
+  "skills_imported": [
+    "statistical-analysis",
+    "exploratory-data-analysis",
+    "scientific-critical-thinking"
+  ],
+  "template_used": "astrophysics_spectral",
+  "cycles_completed": 2,
+  "surviving_claims": [
+    "H-02"
+  ],
+  "falsified_claims": [
+    "H-01"
+  ],
+  "notebook_path": "experiments/agent_tess_toi_8k_discovery.ipynb",
+  "dossier_md": "reports/discovery_dossier_deep_nasa_tess_toi_8k.md",
+  "morgue_census": {
+    "total_buried": 1,
+    "mortality_by_gate": {
+      "statistical_null": 1
+    }
+  },
+  "hypotheses": [
+    {
+      "id": "H-01",
+      "statement": "Confirmed exoplanets (tfopwg_disp in {CP, KP}) exhibit significantly smaller transit depths (pl_trandep), shorter transit durations (pl_trandurh), and higher host-star surface gravities (st_logg) than false positives (tfopwg_disp == FP), enabling statistically significant separation of the two populations.",
+      "status": "FALSIFIED",
+      "kill_reason": "Popperian Falsification Verdict: DESTROYED",
+      "effect_size": 0.123,
+      "p_value": 0.9999709083815711,
+      "n_rows": 2525,
+      "falsification_verdict": "DESTROYED",
+      "robustness_score": 0.589
+    },
+    {
+      "id": "H-02",
+      "statement": "Unconfirmed planet candidates (tfopwg_disp == PC) meeting temperate rocky/super-Earth criteria (0.7 <= pl_rade <= 2.2, 200 <= pl_eqt <= 330, st_logg >= 4.0) have transit-depth (pl_trandep) and transit-duration (pl_trandurh) distributions consistent with confirmed planets (CP+KP) and distinct from false positives (FP), allowing prioritization of top concrete TOI targets.",
+      "status": "SURVIVED",
+      "kill_reason": null,
+      "effect_size": -1.5451,
+      "p_value": 1.8368e-18,
+      "n_rows": 7271,
+      "falsification_verdict": "SURVIVES",
+      "robustness_score": 1.0
+    }
+  ]
+}

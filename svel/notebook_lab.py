@@ -63,6 +63,9 @@ class SkillBundle:
     folder_path: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
+        rel_folder = self.folder_path
+        if rel_folder and "backend/skills/" in rel_folder:
+            rel_folder = "backend/skills/" + rel_folder.split("backend/skills/", 1)[1]
         return {
             "name": self.name,
             "domain": self.domain,
@@ -70,7 +73,7 @@ class SkillBundle:
             "code_examples_count": len(self.code_examples),
             "scripts": sorted(self.scripts.keys()),
             "references": sorted(self.references.keys()),
-            "folder_path": self.folder_path,
+            "folder_path": rel_folder,
         }
 
     def to_prompt_context(self, max_chars: int = 1600, max_examples: int = 2) -> str:

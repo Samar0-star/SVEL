@@ -113,9 +113,10 @@ def _release_capacity(provider: str, tokens_used: int):
 # =============================================================================
 # PROVIDER REGISTRY, TIERS & LATE-2026 FRONTIER LINEUP
 # =============================================================================
-SUPPORTED_PROVIDERS: Tuple[str, ...] = ("anthropic", "gemini", "openai", "openrouter")
+SUPPORTED_PROVIDERS: Tuple[str, ...] = ("nvidia", "anthropic", "gemini", "openai", "openrouter")
 
 PROVIDER_LABELS: Dict[str, str] = {
+    "nvidia": "NVIDIA NIM",
     "anthropic": "Anthropic",
     "gemini": "Google (Gemini)",
     "openai": "OpenAI",
@@ -123,6 +124,7 @@ PROVIDER_LABELS: Dict[str, str] = {
 }
 
 PROVIDER_ENV_VARS: Dict[str, Tuple[str, ...]] = {
+    "nvidia": ("NVIDIA_API_KEY", "NVIDIA_NIM_API_KEY"),
     "anthropic": ("ANTHROPIC_API_KEY",),
     "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
     "openai": ("OPENAI_API_KEY",),
@@ -130,16 +132,30 @@ PROVIDER_ENV_VARS: Dict[str, Tuple[str, ...]] = {
 }
 
 PROVIDER_DEFAULT_MODELS: Dict[str, Dict[str, Any]] = {
+    "nvidia": {
+        "complex": "moonshotai/kimi-k3.1-pro",
+        "normal": "moonshotai/kimi-k3.1-pro",
+        "fast": "moonshotai/kimi-k3.1-pro",
+        "thinking_effort": "low",
+        "presets": {
+            "complex": ["moonshotai/kimi-k3.1-pro", "minimaxai/minimax-m3.1-flash", "deepseek-ai/deepseek-v3.2"],
+            "normal": ["moonshotai/kimi-k3.1-pro", "minimaxai/minimax-m3.1-flash"],
+        },
+        "fallbacks": [
+            "minimaxai/minimax-m3.1-flash",
+            "deepseek-ai/deepseek-v3.2",
+        ],
+    },
     "openai": {
-        "complex": "gpt-6.2-astra",
+        "complex": "gpt-6.2-sol",
         "normal": "gpt-6.2-sol",
         "fast": "gpt-6.2-sol",
         "presets": {
-            "complex": ["gpt-6.2-astra", "gpt-4o"],
+            "complex": ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-4o"],
             "normal": ["gpt-6.2-sol", "gpt-6-mini", "gpt-4o-mini"],
         },
         "fallbacks": [
-            "gpt-6.2-sol",
+            "gpt-6.2-astra",
             "gpt-6-astra",
             "gpt-6-mini",
             "gpt-4o",
@@ -147,15 +163,14 @@ PROVIDER_DEFAULT_MODELS: Dict[str, Dict[str, Any]] = {
         ],
     },
     "anthropic": {
-        "complex": "claude-fable-5-2",
+        "complex": "claude-opus-5-5",
         "normal": "claude-sonnet-5-5",
         "fast": "claude-sonnet-5-5",
         "presets": {
-            "complex": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-4-5"],
+            "complex": ["claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-4-5"],
             "normal": ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-3-7-sonnet-latest"],
         },
         "fallbacks": [
-            "claude-opus-5-5",
             "claude-fable-5-2",
             "claude-sonnet-5-5",
             "claude-haiku-5-5",
@@ -164,31 +179,32 @@ PROVIDER_DEFAULT_MODELS: Dict[str, Dict[str, Any]] = {
         ],
     },
     "gemini": {
-        "complex": "gemini-4-neon",
+        "complex": "gemini-4-hydrogen",
         "normal": "gemini-4-hydrogen",
         "fast": "gemini-4-hydrogen",
         "presets": {
-            "complex": ["gemini-4-neon", "gemini-4-carbon", "gemini-2.5-pro"],
-            "normal": ["gemini-4-hydrogen", "gemini-4-flash", "gemini-2.5-flash"],
+            "complex": ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "gemini-2.5-pro"],
+            "normal": ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-4-flash", "gemini-2.5-flash"],
         },
         "fallbacks": [
+            "gemini-3.8-flash",
+            "gemini-4-neon",
             "gemini-4-carbon",
-            "gemini-4-hydrogen",
             "gemini-4-flash",
             "gemini-2.5-pro",
             "gemini-2.5-flash",
         ],
     },
     "openrouter": {
-        "complex": "openai/gpt-6.2-astra",
+        "complex": "openai/gpt-6.2-sol",
         "normal": "google/gemini-4-hydrogen",
         "fast": "google/gemini-4-hydrogen",
         "presets": {
             "complex": [
-                "openai/gpt-6.2-astra",
+                "openai/gpt-6.2-sol",
                 "anthropic/claude-opus-5.5",
-                "anthropic/claude-fable-5.2",
-                "google/gemini-4-neon",
+                "moonshotai/kimi-k3.1-pro",
+                "google/gemini-4-hydrogen",
             ],
             "normal": [
                 "google/gemini-4-hydrogen",
@@ -198,10 +214,9 @@ PROVIDER_DEFAULT_MODELS: Dict[str, Dict[str, Any]] = {
         },
         "fallbacks": [
             "anthropic/claude-opus-5.5",
-            "anthropic/claude-fable-5.2",
-            "google/gemini-4-neon",
             "google/gemini-4-hydrogen",
             "openai/gpt-6.2-sol",
+            "moonshotai/kimi-k3.1-pro",
             "deepseek/deepseek-r1",
         ],
     },
@@ -269,6 +284,10 @@ MODEL_TIERS: Dict[str, Any] = {
 }
 
 _MODEL_DEFAULT_TIERS: Dict[str, str] = {
+    # NVIDIA NIM
+    "moonshotai/kimi-k3.1-pro": "complex",
+    "minimaxai/minimax-m3.1-flash": "normal",
+    "deepseek-ai/deepseek-v3.2": "complex",
     # OpenAI
     "gpt-6.2-astra": "complex",
     "gpt-6.2-sol": "normal",
@@ -331,6 +350,9 @@ def normalize_provider_name(provider: Optional[str]) -> Optional[str]:
         return None
     p = provider.strip().lower().replace("-", "_")
     alias_map = {
+        "nvidia": "nvidia",
+        "nvidia_nim": "nvidia",
+        "nim": "nvidia",
         "google": "gemini",
         "google_gemini": "gemini",
         "gemini": "gemini",
@@ -373,6 +395,11 @@ def _infer_model_tier(model_name: Optional[str], task_hint: Optional[str] = None
     return "complex"
 
 
+_PLACEHOLDER_EXACT_VALUES = frozenset(
+    {"disabled", "redacted", "none", "null", "dummy", "placeholder", "example", "replace_me", "changeme", "unset", "not_configured"}
+)
+
+
 def _is_usable_key(val: Optional[str]) -> bool:
     if not val:
         return False
@@ -380,6 +407,8 @@ def _is_usable_key(val: Optional[str]) -> bool:
     if len(s) < 6:
         return False
     low = s.lower()
+    if low in _PLACEHOLDER_EXACT_VALUES:
+        return False
     return not any(marker in low for marker in _PLACEHOLDER_KEY_MARKERS)
 
 
@@ -414,6 +443,9 @@ def get_provider_key(provider: str, overrides: Optional[Dict[str, str]] = None) 
         ov = (overrides.get(norm) or "").strip()
         return ov if _is_usable_key(ov) else ""
 
+    if norm == "nvidia":
+        val = (os.getenv("NVIDIA_API_KEY") or os.getenv("NVIDIA_NIM_API_KEY") or "").strip()
+        return val if _is_usable_key(val) else ""
     if norm == "openai":
         val = os.getenv("OPENAI_API_KEY", "").strip()
         return val if _is_usable_key(val) else ""
@@ -434,7 +466,7 @@ def get_provider_key(provider: str, overrides: Optional[Dict[str, str]] = None) 
 def _sdk_available(provider: str) -> bool:
     """Check whether the client SDK required by a provider is importable or loaded."""
     norm = normalize_provider_name(provider)
-    if norm in ("openai", "openrouter"):
+    if norm in ("nvidia", "openai", "openrouter"):
         return "openai" in sys.modules or importlib.util.find_spec("openai") is not None
     if norm == "anthropic":
         return "anthropic" in sys.modules or importlib.util.find_spec("anthropic") is not None
@@ -455,7 +487,7 @@ def is_provider_configured(provider: str, overrides: Optional[Dict[str, str]] = 
 
 def get_configured_providers(overrides: Optional[Dict[str, str]] = None) -> List[str]:
     """Return ordered list of providers that currently have both an API key and available SDK."""
-    order = ("openai", "anthropic", "gemini", "openrouter")
+    order = ("nvidia", "anthropic", "gemini", "openai", "openrouter")
     return [p for p in order if is_provider_configured(p, overrides=overrides)]
 
 
@@ -497,6 +529,7 @@ def get_tier_model(
 # =============================================================================
 # DYNAMIC RUNTIME STATE & BACKWARD-COMPATIBLE MODULE CONSTANTS
 # =============================================================================
+NVIDIA_API_KEY = get_provider_key("nvidia")
 OPENAI_API_KEY = get_provider_key("openai")
 ANTHROPIC_API_KEY = get_provider_key("anthropic")
 GEMINI_API_KEY = get_provider_key("gemini")
@@ -559,7 +592,7 @@ def _rebuild_model_config(
 
 
 def _refresh_module_constants() -> None:
-    global OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY
+    global NVIDIA_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY
     global OPENROUTER_API_KEY
     global ROUTING_MODEL, FACT_CHECKING_MODEL, CODE_GENERATION_MODEL
     global REPORT_DRAFT_MODEL, REPORT_FINAL_MODEL, SUMMARIZATION_MODEL
@@ -570,6 +603,7 @@ def _refresh_module_constants() -> None:
     global QUESTION_ANSWERING_MODEL, WEB_QUERY_FORMULATION_MODEL, DOCUMENT_EXTRACTION_MODEL
     global VISUAL_INTERPRETATION_MODEL, IMAGE_VIDEO_ANALYSIS_MODEL, DEEP_PAPER_READING_MODEL
 
+    NVIDIA_API_KEY = get_provider_key("nvidia")
     OPENAI_API_KEY = get_provider_key("openai")
     ANTHROPIC_API_KEY = get_provider_key("anthropic")
     GEMINI_API_KEY = get_provider_key("gemini")
@@ -611,7 +645,11 @@ MODEL_PROVIDERS: Dict[str, str] = {
     "anthropic/": "openrouter",
     "openai/": "openrouter",
     "google/": "openrouter",
-    "moonshotai/": "openrouter",
+    "minimaxai/": "nvidia",
+    "nvidia/": "nvidia",
+    "deepseek-ai/": "nvidia",
+    "moonshotai/": "nvidia",
+    "kimi": "nvidia",
     "mistralai/": "openrouter",
     "meta-llama/": "openrouter",
     "qwen/": "openrouter",
@@ -656,6 +694,11 @@ def _model_belongs_to_provider(model_name: Optional[str], provider: str) -> bool
     detected = _detect_model_provider(model_name)
     if detected == provider:
         return True
+    if provider == "nvidia" and any(
+        tok in model_name.lower()
+        for tok in ("moonshotai/", "minimaxai/", "nvidia/", "deepseek-ai/", "qwen/", "z-ai/", "kimi")
+    ):
+        return True
     if provider == "openrouter" and "/" in model_name:
         return True
     # Custom unprefixed model IDs can belong to the active provider if not clearly another vendor's
@@ -673,13 +716,17 @@ def resolve_provider(
     pref = normalize_provider_name(preferred_provider or os.getenv("SVEL_PRIMARY_PROVIDER"))
     detected = _detect_model_provider(model_name)
 
-    # If the user explicitly selected a primary provider like OpenRouter, route vendor/model slugs cleanly
     if pref and is_provider_configured(pref, overrides=overrides):
-        if detected == pref or (pref == "openrouter" and ("/" in (model_name or "") or detected in (None, "openrouter"))):
+        if _model_belongs_to_provider(model_name, pref) or detected in (None, pref):
             return pref
 
     if detected and is_provider_configured(detected, overrides=overrides):
         return detected
+
+    if "/" in (model_name or "") and _model_belongs_to_provider(model_name, "nvidia") and is_provider_configured(
+        "nvidia", overrides=overrides
+    ):
+        return "nvidia"
 
     # Handle slash-prefixed open-weight models via OpenRouter
     if "/" in (model_name or "") and is_provider_configured("openrouter", overrides=overrides):
@@ -688,7 +735,7 @@ def resolve_provider(
     active = get_active_provider(preferred_provider=pref, overrides=overrides)
     if active != "none":
         return active
-    return detected or "openai"
+    return detected or "nvidia"
 
 
 def get_model(task: str, provider: Optional[str] = None) -> str:
@@ -697,7 +744,7 @@ def get_model(task: str, provider: Optional[str] = None) -> str:
     if eff_provider != "none":
         tier = get_task_tier(task)
         return get_tier_model(eff_provider, tier)
-    default_pair = ("gpt-6.2-astra", "gpt-6.2-sol") if get_task_tier(task) == "complex" else ("gpt-6.2-sol", "gpt-6-mini")
+    default_pair = ("gpt-6.2-sol", "gpt-6.2-sol") if get_task_tier(task) == "complex" else ("gpt-6.2-sol", "gpt-6-mini")
     return MODEL_CONFIG.get(task, default_pair)[0]
 
 
@@ -710,7 +757,7 @@ def get_fallback(task: str, provider: Optional[str] = None) -> str:
         for fb in fallbacks:
             if fb != primary:
                 return fb
-    return MODEL_CONFIG.get(task, ("gpt-6.2-astra", "claude-fable-5-2"))[1]
+    return MODEL_CONFIG.get(task, ("gpt-6.2-sol", "claude-opus-5-5"))[1]
 
 
 def get_model_with_fallback(task: str, provider: Optional[str] = None) -> tuple:
@@ -723,7 +770,13 @@ def get_model_with_fallback(task: str, provider: Optional[str] = None) -> tuple:
 DEFAULT_FRONTIER_MAX_TOKENS = int(os.getenv("ULTRON_MAX_OUTPUT_TOKENS", "65536"))
 
 MODEL_MAX_OUTPUT_TOKENS: Dict[str, int] = {
+    # NVIDIA NIM
+    "moonshotai/kimi-k3.1-pro": 32768,
+    "kimi-k3.1-pro": 32768,
+    "minimaxai/minimax-m3.1-flash": 16384,
+    "deepseek-ai/deepseek-v3.2": 32768,
     # Google Gemini 4 Neon / Hydrogen / Carbon / Argon
+    "gemini-3.8-flash": 65536,
     "gemini-4-neon": 128000,
     "gemini-4-carbon": 128000,
     "gemini-4-argon": 128000,
@@ -953,6 +1006,12 @@ def sanitize_payload(
         else:
             if "max_completion_tokens" not in sanitized:
                 sanitized["max_tokens"] = int(tok) if tok else model_ceiling
+    elif provider == "nvidia":
+        tok = sanitized.pop("max_completion_tokens", None)
+        if omit_cap:
+            sanitized.pop("max_tokens", None)
+        elif "max_tokens" not in sanitized:
+            sanitized["max_tokens"] = min(int(tok) if tok else model_ceiling, model_ceiling)
     elif provider == "openrouter":
         if omit_cap:
             sanitized.pop("max_tokens", None)
@@ -1022,6 +1081,8 @@ def get_response_cache() -> ResponseCache:
 # =============================================================================
 # CLIENTS
 # =============================================================================
+nvidia_client = None
+async_nvidia_client = None
 openai_client = None
 async_openai_client = None
 openrouter_client = None
@@ -1029,13 +1090,17 @@ async_openrouter_client = None
 anthropic_client = None
 gemini_client = None
 
+NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
 def _refresh_clients() -> None:
+    global nvidia_client, async_nvidia_client
     global openai_client, async_openai_client, openrouter_client, async_openrouter_client
     global anthropic_client, gemini_client
 
+    nvidia_client = None
+    async_nvidia_client = None
     openai_client = None
     async_openai_client = None
     openrouter_client = None
@@ -1043,6 +1108,7 @@ def _refresh_clients() -> None:
     anthropic_client = None
     gemini_client = None
 
+    nv_key = get_provider_key("nvidia")
     oa_key = get_provider_key("openai")
     or_key = get_provider_key("openrouter")
     ant_key = get_provider_key("anthropic")
@@ -1051,6 +1117,9 @@ def _refresh_clients() -> None:
     try:
         from openai import AsyncOpenAI, OpenAI
 
+        if nv_key:
+            nvidia_client = OpenAI(api_key=nv_key, base_url=NVIDIA_BASE_URL, timeout=180.0)
+            async_nvidia_client = AsyncOpenAI(api_key=nv_key, base_url=NVIDIA_BASE_URL, timeout=180.0)
         if oa_key:
             openai_client = OpenAI(api_key=oa_key)
             async_openai_client = AsyncOpenAI(api_key=oa_key)
@@ -1151,6 +1220,8 @@ _INTERNAL_ROUTING_KWARGS = {
     "task_hint",
     "source",
     "enable_thinking",
+    "reasoning_effort",
+    "thinking_effort",
     "api_key",
     "base_url",
     "return_full_object",
@@ -1300,6 +1371,101 @@ def _call_openai(
     return {
         "text": text,
         "thinking": thinking,
+        "model": target_model,
+        "model_used": target_model,
+        "provider_tokens": provider_tokens,
+    }
+
+
+@retry(
+    wait=wait_exponential(multiplier=1, min=1, max=16),
+    stop=stop_after_attempt(3),
+    retry=retry_if_exception(_should_retry_llm_call),
+    reraise=True,
+)
+def _call_nvidia(
+    prompt: str,
+    model: Optional[str] = None,
+    max_tokens: Optional[int] = None,
+    temperature: Optional[float] = None,
+    **kwargs,
+) -> Dict[str, Any]:
+    """Invoke NVIDIA NIM OpenAI-compatible endpoint with SSE streaming and default low thinking for Kimi K3.1."""
+    target_model = model or get_model("hypothesis_generation", provider="nvidia")
+    from openai import OpenAI
+
+    api_key = (kwargs.get("api_key") or get_provider_key("nvidia")).strip()
+    if not api_key:
+        raise ValueError("NVIDIA_API_KEY is not configured")
+
+    base_url = kwargs.get("base_url") or NVIDIA_BASE_URL
+    client = OpenAI(api_key=api_key, base_url=base_url, timeout=180.0)
+
+    eff_tokens = resolve_dynamic_token_budget(
+        prompt=prompt, model=target_model, requested_tokens=max_tokens, task_hint=kwargs.get("task")
+    )
+    eff_tokens = min(eff_tokens, get_model_max_output_tokens(target_model))
+    messages: List[Dict[str, str]] = []
+    if kwargs.get("system_prompt"):
+        messages.append({"role": "system", "content": str(kwargs["system_prompt"])})
+    messages.append({"role": "user", "content": prompt})
+
+    is_kimi = "kimi" in target_model.lower()
+    req_effort = (
+        kwargs.get("reasoning_effort")
+        or kwargs.get("thinking_effort")
+        or os.getenv("SVEL_THINKING_EFFORT")
+        or ("low" if is_kimi else "")
+    )
+    enable_thinking = kwargs.get("enable_thinking")
+
+    params: Dict[str, Any] = {
+        "model": target_model,
+        "max_tokens": eff_tokens,
+        "messages": messages,
+    }
+    if temperature is not None:
+        params["temperature"] = temperature
+    if enable_thinking is False:
+        params["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+    elif is_kimi and str(req_effort).lower() not in ("", "off", "none", "false", "0"):
+        params["reasoning_effort"] = str(req_effort).lower()
+    params.update(_strip_internal_kwargs(kwargs))
+    params = sanitize_payload("nvidia", target_model, params)
+
+    # Stream SSE on NIM by default so long reasoning chains do not hit proxy read timeouts
+    use_stream = bool(kwargs.get("stream", True))
+    if use_stream:
+        params["stream"] = True
+
+    resp = client.chat.completions.create(**params)
+    text_parts: List[str] = []
+    thinking_parts: List[str] = []
+    if hasattr(resp, "choices"):
+        text = resp.choices[0].message.content or ""
+        thinking = getattr(resp.choices[0].message, "reasoning_content", None)
+    else:
+        for chunk in resp:
+            choices = getattr(chunk, "choices", None) or []
+            if not choices:
+                continue
+            delta = getattr(choices[0], "delta", None)
+            if delta is None:
+                continue
+            rc = getattr(delta, "reasoning_content", None)
+            if rc:
+                thinking_parts.append(str(rc))
+            ct = getattr(delta, "content", None)
+            if ct:
+                text_parts.append(str(ct))
+        text = "".join(text_parts)
+        thinking = "".join(thinking_parts) if thinking_parts else None
+
+    provider_tokens = _estimate_provider_tokens(prompt) + _estimate_provider_tokens(text)
+    return {
+        "text": text,
+        "thinking": thinking,
+        "reasoning_effort": params.get("reasoning_effort", "off" if enable_thinking is False else "default"),
         "model": target_model,
         "model_used": target_model,
         "provider_tokens": provider_tokens,
@@ -1699,7 +1865,7 @@ class LLMManager:
 
         if not provider_order:
             return {
-                "error": "No LLM provider API key is configured. Set ANTHROPIC_API_KEY, GEMINI_API_KEY/GOOGLE_API_KEY, OPENAI_API_KEY, or OPENROUTER_API_KEY.",
+                "error": "No LLM provider API key is configured. Set NVIDIA_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY/GOOGLE_API_KEY, OPENAI_API_KEY, or OPENROUTER_API_KEY.",
                 "elapsed": time.time() - start,
             }
 
@@ -1715,7 +1881,15 @@ class LLMManager:
             for cand_model in candidates:
                 cand_temp = None if is_reasoning_model(cand_model) else temperature
                 try:
-                    if provider == "anthropic":
+                    if provider == "nvidia":
+                        out = _call_nvidia(
+                            prompt,
+                            model=cand_model,
+                            max_tokens=eff_max_tokens,
+                            temperature=cand_temp,
+                            **call_kwargs,
+                        )
+                    elif provider == "anthropic":
                         out = _call_anthropic(
                             prompt,
                             max_tokens=eff_max_tokens,

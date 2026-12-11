@@ -54,8 +54,8 @@ CAMPAIGNS: Tuple[DeepCampaignSpec, ...] = (
         domain="materials",
         provider="nvidia",
         model_id="moonshotai/kimi-k3.1-pro",
-        model_fallbacks=("nvidia/nemotron-3-ultra-550b-a55b", "minimaxai/minimax-m3.1-flash"),
-        agent_label="Moonshot Kimi K3.1 Pro (Streaming Thinking ON)",
+        model_fallbacks=("minimaxai/minimax-m3.1-flash",),
+        agent_label="Moonshot Kimi K3.1 Pro + MiniMax M3.1 + Gemini 4 Hydrogen",
         template_name="superconductivity_apex",
         skill_names=("statistical-analysis", "scientific-critical-thinking", "hypothesis-generation"),
         research_question=(
@@ -78,7 +78,7 @@ CAMPAIGNS: Tuple[DeepCampaignSpec, ...] = (
         domain="biology",
         provider="gemini",
         model_id="gemini-4-hydrogen",
-        model_fallbacks=("gemini-3.8-flash", "gemini-3-flash-preview"),
+        model_fallbacks=("gemini-3.8-flash",),
         agent_label="Google Gemini 4 Hydrogen (4096-thinking)",
         template_name="mutational_binding",
         skill_names=("statistical-analysis", "exploratory-data-analysis", "hypothesis-generation"),
@@ -102,19 +102,18 @@ CAMPAIGNS: Tuple[DeepCampaignSpec, ...] = (
         domain="biology",
         provider="nvidia",
         model_id="moonshotai/kimi-k3.1-pro",
-        model_fallbacks=("nvidia/nemotron-3-ultra-550b-a55b", "minimaxai/minimax-m3.1-flash"),
-        agent_label="Moonshot Kimi K3.1 Pro (Streaming Thinking ON)",
+        model_fallbacks=("minimaxai/minimax-m3.1-flash",),
+        agent_label="Moonshot Kimi K3.1 Pro + MiniMax M3.1 + Gemini 4 Hydrogen",
         template_name="regression_analysis",
         skill_names=("statistical-analysis", "scientific-critical-thinking", "hypothesis-generation"),
         research_question=(
             "Test across all 4,221 rows of data/starr_rbd_dms_2020.csv and 3D coordinates in data/6m0j.pdb "
-            "whether direct RBD–ACE2 contact residues (<=4.5 A heavy-atom distance between SARS-CoV-2 RBD "
-            "and ACE2) differ from buried core residues in `bind_avg` and `expr_avg`, and quantify how "
-            "expression confounding (`expr_avg`) masks binding loss."
+            "whether direct RBD–ACE2 contact residues (<=4.5 Angstrom heavy-atom distance between SARS-CoV-2 RBD "
+            "and ACE2) differ from non-contact residues in `bind_avg` after adjusting for expression confounding (`expr_avg`)."
         ),
         data_context=(
             "- File 1: `data/starr_rbd_dms_2020.csv` (4,221 rows: `site_RBD`, `site_SARS2`, `wildtype`, `mutant`, `mutation`, `bind_avg`, `expr_avg`).\n"
-            "- File 2: `data/6m0j.pdb` (Crystal structure: chain E = SARS-CoV-2 RBD residues, chain A = ACE2; ATOM records have fixed PDB columns: resSeq at line[22:26], coords x=line[30:38], y=line[38:46], z=line[46:54], elem=line[76:78] or atom name)."
+            "- File 2: `data/6m0j.pdb` (Crystal structure: chain E = SARS-CoV-2 RBD matching `site_SARS2`, chain A = ACE2; ATOM records: resSeq=int(line[22:26]), x=float(line[30:38]), y=float(line[38:46]), z=float(line[46:54])). CRITICAL: Read text files using `Path('data/6m0j.pdb').read_text().splitlines()` — NEVER call bare `open()` (AST Security Cage blocks open())."
         ),
         notebook_filename="agent_starr_dms_epistasis_experiment.ipynb",
     ),
@@ -124,8 +123,8 @@ CAMPAIGNS: Tuple[DeepCampaignSpec, ...] = (
         domain="physics",
         provider="nvidia",
         model_id="moonshotai/kimi-k3.1-pro",
-        model_fallbacks=("nvidia/nemotron-3-ultra-550b-a55b", "minimaxai/minimax-m3.1-flash"),
-        agent_label="Moonshot Kimi K3.1 Pro (Thinking ON)",
+        model_fallbacks=("minimaxai/minimax-m3.1-flash",),
+        agent_label="Moonshot Kimi K3.1 Pro + MiniMax M3.1 + Gemini 4 Hydrogen",
         template_name="plasma_fusion_simulation",
         skill_names=("tokamak-pedestal-physics", "mhd-modeling", "statistical-analysis"),
         research_question=(
@@ -161,14 +160,15 @@ def call_pro_max_thinking(
 
     last_err = ""
     for m_idx, model_name in enumerate(models_to_try):
-        # Rotate across all Google keys (starting at key[2] where 4-hydrogen is 200 OK) or try once per NIM model
-        attempts = len(pool) if spec.provider == "gemini" else 1
+        # Rotate cleanly across healthy Google keys ([2, 4, 5]) or once per NIM model
+        attempts = min(3, len(pool)) if spec.provider == "gemini" else 1
         for attempt in range(attempts):
-            offset = (2 + m_idx + attempt) if spec.provider == "gemini" else (m_idx + attempt)
+            offset = (2 + attempt * 2) if spec.provider == "gemini" else (m_idx + attempt)
             api_key = pool[offset % len(pool)]
             t0 = time.perf_counter()
             try:
                 if spec.provider == "gemini":
+                    print(f"    [LLM -> {model_name} (key[{offset % len(pool)}])] thinking...", flush=True)
                     r = httpx.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
                         headers={"x-goog-api-key": api_key, "Content-Type": "application/json"},
@@ -177,13 +177,14 @@ def call_pro_max_thinking(
                             "generationConfig": {
                                 "temperature": temperature,
                                 "maxOutputTokens": 8192,
-                                "thinkingConfig": {"thinkingBudget": 4096},
+                                "thinkingConfig": {"thinkingBudget": 2048},
                             },
                         },
-                        timeout=45.0,
+                        timeout=60.0,
                     )
                     if r.status_code in (400, 403, 429, 503):
                         last_err = f"HTTP {r.status_code}: {r.text[:160]}"
+                        print(f"    [LLM !! {model_name}] HTTP {r.status_code}", flush=True)
                         time.sleep(1.0)
                         continue
                     r.raise_for_status()
@@ -194,9 +195,11 @@ def call_pro_max_thinking(
                         answer_txt = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
                     if not answer_txt:
                         continue
+                    dt = round(time.perf_counter() - t0, 2)
+                    print(f"    [LLM <- {model_name}] OK {len(thought_txt)} think chars, {len(answer_txt)} out chars ({dt}s)", flush=True)
                     telemetry_log.append({
                         "model_used": model_name,
-                        "latency_s": round(time.perf_counter() - t0, 2),
+                        "latency_s": dt,
                         "thinking_chars": len(thought_txt),
                         "output_chars": len(answer_txt),
                     })
@@ -272,12 +275,12 @@ def call_pro_max_thinking(
                 print(f"    [LLM !! {model_name}] {last_err[:120]}", flush=True)
                 time.sleep(1.0)
 
-    # Cross-provider Google Gemini 4 Hydrogen / 3.8 Flash thinking fallback if NIM stalls
+    # Cross-provider fallback: Gemini <-> NIM (Kimi K3.1 Pro / MiniMax M3.1 Flash ONLY, zero Nemotron)
     if spec.provider != "gemini" and keys.get("gemini_pool"):
         g_pool = keys["gemini_pool"]
-        for g_model in ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3-flash-preview"):
-            for idx in range(len(g_pool)):
-                g_key = g_pool[(2 + idx) % len(g_pool)]
+        for g_model in ("gemini-4-hydrogen", "gemini-3.8-flash"):
+            for idx in (2, 4, 5):
+                g_key = g_pool[idx % len(g_pool)]
                 t0 = time.perf_counter()
                 try:
                     print(f"    [LLM -> {g_model} (cross-provider thinking fallback)]...", flush=True)
@@ -289,10 +292,10 @@ def call_pro_max_thinking(
                             "generationConfig": {
                                 "temperature": temperature,
                                 "maxOutputTokens": 8192,
-                                "thinkingConfig": {"thinkingBudget": 4096},
+                                "thinkingConfig": {"thinkingBudget": 2048},
                             },
                         },
-                        timeout=45.0,
+                        timeout=60.0,
                     )
                     if r.status_code in (400, 403, 429, 503):
                         continue
@@ -307,6 +310,58 @@ def call_pro_max_thinking(
                         return ans
                 except Exception:
                     continue
+    elif spec.provider == "gemini" and keys.get("nvidia_pool"):
+        n_key = keys["nvidia_pool"][0]
+        for n_model in ("moonshotai/kimi-k3.1-pro", "minimaxai/minimax-m3.1-flash"):
+            t0 = time.perf_counter()
+            try:
+                print(f"    [LLM -> {n_model} (cross-provider NIM fallback)]...", flush=True)
+                rc, cc = [], []
+                payload: Dict[str, Any] = {
+                    "model": n_model,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": temperature,
+                    "max_tokens": 12288,
+                    "stream": True,
+                }
+                if "kimi" in n_model:
+                    payload["reasoning_effort"] = "low"
+                else:
+                    payload["chat_template_kwargs"] = {"enable_thinking": True}
+                with httpx.stream(
+                    "POST",
+                    "https://integrate.api.nvidia.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {n_key}", "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=httpx.Timeout(connect=12.0, read=30.0, write=15.0, pool=15.0),
+                ) as r:
+                    if r.status_code != 200:
+                        continue
+                    for raw_line in r.iter_lines():
+                        if (time.perf_counter() - t0) > 45.0:
+                            break
+                        if not raw_line.startswith("data: "):
+                            continue
+                        ds = raw_line[6:].strip()
+                        if ds == "[DONE]":
+                            break
+                        ch = (json.loads(ds).get("choices") or [])
+                        if not ch:
+                            continue
+                        d = ch[0].get("delta") or {}
+                        if d.get("reasoning_content"):
+                            rc.append(d["reasoning_content"])
+                        if d.get("content"):
+                            cc.append(d["content"])
+                ans = "".join(cc).strip()
+                th = "".join(rc).strip()
+                if ans:
+                    dt = round(time.perf_counter() - t0, 2)
+                    print(f"    [LLM <- {n_model}] OK {len(th)} think chars, {len(ans)} out chars ({dt}s)", flush=True)
+                    telemetry_log.append({"model_used": n_model, "latency_s": dt, "thinking_chars": len(th), "output_chars": len(ans)})
+                    return ans
+            except Exception:
+                continue
 
     raise RuntimeError(f"All pro-max thinking calls failed for {spec.campaign_id}: {last_err}")
 
@@ -416,8 +471,13 @@ def main() -> None:
                 "hypotheses": d.get("hypotheses", []),
             }
 
+    only_ids = {a.strip() for a in sys.argv if a.startswith("DEEP_")}
     summaries: List[Dict[str, Any]] = []
     for spec in CAMPAIGNS:
+        if only_ids and spec.campaign_id not in only_ids:
+            if spec.campaign_id in existing_by_id:
+                summaries.append(existing_by_id[spec.campaign_id])
+            continue
         if "--keep-skempi" in sys.argv and spec.campaign_id == "DEEP_SKEMPI_7K" and "DEEP_SKEMPI_7K" in existing_by_id:
             print(f"\n=== Skipping {spec.campaign_id} (--keep-skempi, reusing verified run) ===", flush=True)
             summaries.append(existing_by_id["DEEP_SKEMPI_7K"])

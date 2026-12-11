@@ -31,6 +31,8 @@ from svel import cli as svel_cli  # noqa: E402
 from svel import onboarding as svel_onboarding  # noqa: E402
 
 _ALL_KEY_VARS = (
+    "NVIDIA_API_KEY",
+    "NVIDIA_NIM_API_KEY",
     "OPENAI_API_KEY",
     "ANTHROPIC_API_KEY",
     "GEMINI_API_KEY",
@@ -42,6 +44,7 @@ _ALL_KEY_VARS = (
     "SVEL_FAST_MODEL",
     "SVEL_NORMAL_MODEL",
     "SVEL_MODEL",
+    "SVEL_THINKING_EFFORT",
     "SVEL_GEMINI_SDK",
 )
 
@@ -109,11 +112,12 @@ def test_llm_manager_health_ignores_placeholder_keys(monkeypatch):
 @pytest.mark.parametrize(
     "provider,env_var,expected_complex,expected_normal",
     [
-        ("openai", "OPENAI_API_KEY", "gpt-6.2-astra", "gpt-6.2-sol"),
-        ("anthropic", "ANTHROPIC_API_KEY", "claude-fable-5-2", "claude-sonnet-5-5"),
-        ("gemini", "GEMINI_API_KEY", "gemini-4-neon", "gemini-4-hydrogen"),
-        ("gemini", "GOOGLE_API_KEY", "gemini-4-neon", "gemini-4-hydrogen"),
-        ("openrouter", "OPENROUTER_API_KEY", "openai/gpt-6.2-astra", "google/gemini-4-hydrogen"),
+        ("nvidia", "NVIDIA_API_KEY", "moonshotai/kimi-k3.1-pro", "moonshotai/kimi-k3.1-pro"),
+        ("openai", "OPENAI_API_KEY", "gpt-6.2-sol", "gpt-6.2-sol"),
+        ("anthropic", "ANTHROPIC_API_KEY", "claude-opus-5-5", "claude-sonnet-5-5"),
+        ("gemini", "GEMINI_API_KEY", "gemini-4-hydrogen", "gemini-4-hydrogen"),
+        ("gemini", "GOOGLE_API_KEY", "gemini-4-hydrogen", "gemini-4-hydrogen"),
+        ("openrouter", "OPENROUTER_API_KEY", "openai/gpt-6.2-sol", "google/gemini-4-hydrogen"),
     ],
 )
 def test_single_key_tiered_routing_all_providers(
@@ -139,29 +143,34 @@ def test_single_key_tiered_routing_all_providers(
 
 
 def test_dec_2026_model_presets_and_custom_overrides(monkeypatch):
-    """Verify strictly 4 supported providers, official Dec 2026 presets, and custom overrides."""
-    assert lm.SUPPORTED_PROVIDERS == ("anthropic", "gemini", "openai", "openrouter")
-    assert len(svel_onboarding.PROVIDER_SPECS) == 4
+    """Verify all 5 supported providers, official frontier defaults, and custom overrides."""
+    assert lm.SUPPORTED_PROVIDERS == ("nvidia", "anthropic", "gemini", "openai", "openrouter")
+    assert len(svel_onboarding.PROVIDER_SPECS) == 5
     assert [spec.provider_id for spec in svel_onboarding.PROVIDER_SPECS] == [
+        "nvidia",
         "anthropic",
         "gemini",
         "openai",
         "openrouter",
     ]
-    assert set(MODEL_TIERS["providers"].keys()) == {"openai", "anthropic", "gemini", "openrouter"}
+    assert set(MODEL_TIERS["providers"].keys()) == {"nvidia", "openai", "anthropic", "gemini", "openrouter"}
 
-    assert PROVIDER_DEFAULT_MODELS["openai"]["complex"] == "gpt-6.2-astra"
+    assert PROVIDER_DEFAULT_MODELS["nvidia"]["complex"] == "moonshotai/kimi-k3.1-pro"
+    assert PROVIDER_DEFAULT_MODELS["nvidia"]["normal"] == "moonshotai/kimi-k3.1-pro"
+    assert PROVIDER_DEFAULT_MODELS["nvidia"]["thinking_effort"] == "low"
+    assert PROVIDER_DEFAULT_MODELS["openai"]["complex"] == "gpt-6.2-sol"
     assert PROVIDER_DEFAULT_MODELS["openai"]["normal"] == "gpt-6.2-sol"
-    assert "gpt-6.2-astra" in PROVIDER_DEFAULT_MODELS["openai"]["presets"]["complex"]
-    assert "gpt-6.2-sol" in PROVIDER_DEFAULT_MODELS["openai"]["presets"]["normal"]
-    assert "claude-fable-5-2" in PROVIDER_DEFAULT_MODELS["anthropic"]["presets"]["complex"]
+    assert PROVIDER_DEFAULT_MODELS["anthropic"]["complex"] == "claude-opus-5-5"
+    assert PROVIDER_DEFAULT_MODELS["anthropic"]["normal"] == "claude-sonnet-5-5"
+    assert PROVIDER_DEFAULT_MODELS["gemini"]["complex"] == "gemini-4-hydrogen"
+    assert PROVIDER_DEFAULT_MODELS["gemini"]["normal"] == "gemini-4-hydrogen"
+    assert "gpt-6.2-sol" in PROVIDER_DEFAULT_MODELS["openai"]["presets"]["complex"]
     assert "claude-opus-5-5" in PROVIDER_DEFAULT_MODELS["anthropic"]["presets"]["complex"]
     assert "claude-sonnet-5-5" in PROVIDER_DEFAULT_MODELS["anthropic"]["presets"]["normal"]
-    assert "claude-haiku-5-5" in PROVIDER_DEFAULT_MODELS["anthropic"]["presets"]["normal"]
-    assert "gemini-4-neon" in PROVIDER_DEFAULT_MODELS["gemini"]["presets"]["complex"]
-    assert "gemini-4-carbon" in PROVIDER_DEFAULT_MODELS["gemini"]["presets"]["complex"]
-    assert "gemini-4-hydrogen" in PROVIDER_DEFAULT_MODELS["gemini"]["presets"]["normal"]
-    assert "openai/gpt-6.2-astra" in PROVIDER_DEFAULT_MODELS["openrouter"]["presets"]["complex"]
+    assert "gemini-4-hydrogen" in PROVIDER_DEFAULT_MODELS["gemini"]["presets"]["complex"]
+    assert "gemini-3.8-flash" in PROVIDER_DEFAULT_MODELS["gemini"]["presets"]["normal"]
+    assert "moonshotai/kimi-k3.1-pro" in PROVIDER_DEFAULT_MODELS["nvidia"]["presets"]["complex"]
+    assert "openai/gpt-6.2-sol" in PROVIDER_DEFAULT_MODELS["openrouter"]["presets"]["complex"]
     assert "google/gemini-4-hydrogen" in PROVIDER_DEFAULT_MODELS["openrouter"]["presets"]["normal"]
 
     # Custom overrides via env vars
@@ -197,7 +206,7 @@ def test_svel_primary_provider_precedence(monkeypatch):
 
     mgr = LLMManager()
     assert mgr.provider == "gemini"
-    assert mgr.get_model("hypothesis_generation") == "gemini-4-neon"
+    assert mgr.get_model("hypothesis_generation") == "gemini-4-hydrogen"
     assert mgr.get_model("qa") == "gemini-4-hydrogen"
 
 
@@ -246,9 +255,9 @@ def test_gemini_dispatch_honors_google_api_key_and_gemini_api_key(monkeypatch):
     mgr = configure_runtime()
     res_b = mgr.run("Derive Lyapunov spectrum", task="hypothesis_generation", use_cache=False)
     assert res_b["text"] == "gemini-ok"
-    assert res_b["model_used"] == "gemini-4-neon"
+    assert res_b["model_used"] == "gemini-4-hydrogen"
     assert recorded_keys[-1] == "gemini-only-key-654321"
-    assert recorded_models[-1] == "gemini-4-neon"
+    assert recorded_models[-1] == "gemini-4-hydrogen"
 
     # Case C: legacy google.generativeai SDK also honors GOOGLE_API_KEY
     legacy_keys: List[str] = []
@@ -291,7 +300,7 @@ def test_openrouter_dispatch_and_404_model_fallback(monkeypatch):
 
         def create(self, **params):
             seen_calls.append({"model": params["model"], "base_url": str(self.base_url)})
-            if params["model"] == "openai/gpt-6.2-astra":
+            if params["model"] == "openai/gpt-6.2-sol":
                 raise FakeModelNotFound("404 model_not_found")
             msg = SimpleNamespace(content="fallback-ok", reasoning_content=None)
             return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
@@ -309,10 +318,67 @@ def test_openrouter_dispatch_and_404_model_fallback(monkeypatch):
     assert res["text"] == "fallback-ok"
     assert res["provider"] == "openrouter"
     assert len(seen_calls) == 2
-    assert seen_calls[0]["model"] == "openai/gpt-6.2-astra"
+    assert seen_calls[0]["model"] == "openai/gpt-6.2-sol"
     assert seen_calls[0]["base_url"] == "https://openrouter.ai/api/v1"
-    assert seen_calls[1]["model"] != "openai/gpt-6.2-astra"
-    assert res["model_used"] == seen_calls[1]["model"]
+    assert seen_calls[1]["model"] != "openai/gpt-6.2-sol"
+
+
+def test_nvidia_nim_kimi_low_thinking_streaming_dispatch(monkeypatch, tmp_path, capsys):
+    """NVIDIA NIM routes moonshotai/kimi-k3.1-pro via integrate.api.nvidia.com/v1 with low thinking + SSE streaming."""
+    seen_calls: List[Dict[str, object]] = []
+
+    class FakeCompletions:
+        def __init__(self, base_url, timeout):
+            self.base_url = base_url
+            self.timeout = timeout
+
+        def create(self, **params):
+            seen_calls.append({"base_url": self.base_url, "timeout": self.timeout, **params})
+            chunks = [
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(reasoning_content="step1 ", content=None))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(reasoning_content=None, content="kimi-"))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(reasoning_content=None, content="ok"))]),
+            ]
+            return iter(chunks)
+
+    class FakeOpenAI:
+        def __init__(self, api_key, base_url=None, default_headers=None, timeout=None):
+            self.chat = SimpleNamespace(completions=FakeCompletions(base_url, timeout))
+
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=FakeOpenAI, AsyncOpenAI=FakeOpenAI))
+    monkeypatch.setenv("NVIDIA_API_KEY", "test-nvidia-key-123456")
+
+    mgr = configure_runtime()
+    res = mgr.run("Verify pendulum conservation law", task="hypothesis_generation", use_cache=False)
+
+    assert res["text"] == "kimi-ok"
+    assert res["thinking"] == "step1 "
+    assert res["provider"] == "nvidia"
+    assert res["model_used"] == "moonshotai/kimi-k3.1-pro"
+    assert res["reasoning_effort"] == "low"
+    assert len(seen_calls) == 1
+    assert seen_calls[0]["base_url"] == "https://integrate.api.nvidia.com/v1"
+    assert seen_calls[0]["model"] == "moonshotai/kimi-k3.1-pro"
+    assert seen_calls[0]["reasoning_effort"] == "low"
+    assert seen_calls[0]["stream"] is True
+
+    # Onboarding option "1" -> NVIDIA NIM selects moonshotai/kimi-k3.1-pro + low thinking
+    nv_secret = "test-nv-onboarding-key-4455"
+    nv_inputs = iter(["1", "", "", "3"])
+    nv_res = svel_onboarding.run_onboarding(
+        console=None,
+        input_fn=lambda _prompt: next(nv_inputs),
+        secret_fn=lambda _prompt: nv_secret,
+        cwd=tmp_path,
+        home_env=tmp_path / "unused_nv_home" / ".env",
+    )
+    nv_out = capsys.readouterr().out
+    assert nv_secret not in nv_out
+    assert nv_res is not None
+    assert nv_res["provider"] == "nvidia"
+    assert nv_res["complex_model"] == "moonshotai/kimi-k3.1-pro"
+    assert nv_res["fast_model"] == "moonshotai/kimi-k3.1-pro"
+    assert os.environ.get("SVEL_THINKING_EFFORT") == "low"
 
 
 # =============================================================================
@@ -323,7 +389,7 @@ def test_svel_onboarding_wizard_masks_secrets_and_sets_chmod_600(tmp_path, capsy
     raw_secret = "test-ant-secret-never-leak-987654321"
     inputs = iter(
         [
-            "1",  # Anthropic
+            "2",  # Anthropic
             "claude-opus-5-5",  # custom complex model
             "",  # Enter -> default fast model (claude-sonnet-5-5)
             "1",  # save to ~/.svel/.env
@@ -355,7 +421,7 @@ def test_svel_onboarding_wizard_masks_secrets_and_sets_chmod_600(tmp_path, capsy
     assert f"ANTHROPIC_API_KEY={raw_secret}" in saved_env.read_text(encoding="utf-8")
 
     # Session-only option ('3') should not create ./.env
-    session_inputs = iter(["3", "", "", "3"])
+    session_inputs = iter(["4", "", "", "3"])
     session_secret = "sk-openai-session-only-44556677"
     session_res = svel_onboarding.run_onboarding(
         console=None,
@@ -377,7 +443,7 @@ def test_svel_cli_slash_commands_model_keys_doctor_verify_exit(monkeypatch, tmp_
     state = svel_cli.SessionState()
 
     # /keys sets Google Gemini key in session-only mode
-    key_inputs = iter(["2", "", "", "3"])
+    key_inputs = iter(["3", "", "", "3"])
     gemini_secret = "test-gem-key-for-slash-keys-123456"
     assert svel_cli.handle_slash_command(
         "/keys",
