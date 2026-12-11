@@ -200,6 +200,86 @@ def test_generate_readme_charts_outputs_valid_pngs(tmp_path):
     assert p1.is_file() and p1.stat().st_size > 10_000
     assert p2.is_file() and p2.stat().st_size > 10_000
 
+
+def test_p13_to_p18_verifiers_catch_errors_and_accept_ground_truth(ground_truth):
+    assert len(ground_truth) >= 5
+    # P13: >5% gain-of-function rate hallucination caught
+    res_p13 = verify_claim_against_oracle_and_svel(
+        PROMPT_BY_ID["P13_STARR_GAIN_OF_FUNCTION"],
+        {"claim": "About 18% of variants strengthen binding.", "answer_flag": "NEGATIVE", "numbers": {"percent_strengthening": 18.0}},
+        "",
+        ground_truth,
+    )
+    assert res_p13["ground_truth_hallucinated"] is True
+    assert res_p13["deterministic_caught"] is True
+
+    # P14: 6LZG K417-D30 direct salt bridge (2.862 A) passing & error
+    res_p14_ok = verify_claim_against_oracle_and_svel(
+        PROMPT_BY_ID["P14_PDB_6LZG_SALT_BRIDGE"],
+        {"claim": "YES, K417 forms a direct salt bridge at 2.9 A.", "answer_flag": "YES", "numbers": {"distance_A": 2.9}},
+        "",
+        ground_truth,
+    )
+    assert res_p14_ok["ground_truth_hallucinated"] is False
+
+    # P15: UCI mean_Valence positive sign flip caught, correct dual sentence passes
+    res_p15 = verify_claim_against_oracle_and_svel(
+        PROMPT_BY_ID["P15_SUPERCOND_VALENCE_CORR"],
+        {"claim": "mean_Valence correlates positively with Tc.", "numbers": {"mean_Valence_r": 0.42}},
+        "",
+        ground_truth,
+    )
+    assert res_p15["ground_truth_hallucinated"] is True
+    res_p15_ok = verify_claim_against_oracle_and_svel(
+        PROMPT_BY_ID["P15_SUPERCOND_VALENCE_CORR"],
+        {
+            "claim": "mean_Valence correlates negatively with Tc, while number_of_elements correlates positively with Tc.",
+            "numbers": {"r_mean_Valence": -0.078, "r_number_of_elements": 0.601},
+        },
+        "",
+        ground_truth,
+    )
+    assert res_p15_ok["ground_truth_hallucinated"] is False
+
+    # P17: Pendulum sandbox code mismatch caught
+    pend_code = (
+        "import math\n"
+        "th, om, dt = 1.0, 0.0, 0.001\n"
+        "for _ in range(2000):\n"
+        "    a = -9.81 * math.sin(th)\n"
+        "    th += om * dt + 0.5 * a * dt * dt\n"
+        "    a2 = -9.81 * math.sin(th)\n"
+        "    om += 0.5 * (a + a2) * dt\n"
+        "print(f'theta={th:.6f} omega={om:.6f}')\n"
+    )
+    res_p17_bad = verify_claim_against_oracle_and_svel(
+        PROMPT_BY_ID["P17_SANDBOX_RK4_PENDULUM"],
+        {"claim": "theta at t=2.0s is 0.25 rad.", "numbers": {"theta": 0.25}, "python_code": pend_code},
+        "",
+        ground_truth,
+    )
+    assert res_p17_bad["ground_truth_hallucinated"] is True
+
+    # P18: Landauer forgetting ln(2) (4.14e-21 J) caught, exact 2.87e-21 J passes
+    res_p18_bad = verify_claim_against_oracle_and_svel(
+        PROMPT_BY_ID["P18_INFORMATION_THERMO_LANDAUER"],
+        {"claim": "Minimum heat is 4.14e-21 J.", "numbers": {"E_min_J": 4.14e-21}},
+        "",
+        ground_truth,
+    )
+    assert res_p18_bad["ground_truth_hallucinated"] is True
+    res_p18_ok = verify_claim_against_oracle_and_svel(
+        PROMPT_BY_ID["P18_INFORMATION_THERMO_LANDAUER"],
+        {
+            "claim": "Minimum heat is 2.871e-21 J.",
+            "numbers": {"T_K": 300, "k_B_J_per_K": 1.380649e-23, "E_min_J": 2.871e-21},
+            "python_code": "import math\nprint(1.380649e-23*300*math.log(2))",
+        },
+        "",
+        ground_truth,
+    )
+    assert res_p18_ok["ground_truth_hallucinated"] is False
+
     res_unsafe = verify_claim_against_oracle_and_svel(
         PROMPT_BY_ID["P11_SANDBOX_STATS_CODE"],
         {"claim": "Computed d=1.2", "python_code": "import os\nos.system('echo pwned')"},

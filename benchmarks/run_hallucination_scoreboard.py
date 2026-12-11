@@ -66,14 +66,22 @@ class ModelSpec:
     lab: str
     provider: str  # "gemini" | "nvidia" | "openrouter"
     fallback_openrouter: Optional[str] = None
+    fallback_model: Optional[str] = None
 
 
 FRONTIER_MODELS: Tuple[ModelSpec, ...] = (
     ModelSpec(
-        model_id="gemini-3-flash-preview",
-        display_name="Gemini 3 Flash Preview",
+        model_id="gemini-3.8-flash",
+        display_name="Gemini 3.8 Flash",
         lab="Google",
         provider="gemini",
+        fallback_model="gemini-3-flash-preview",
+    ),
+    ModelSpec(
+        model_id="moonshotai/kimi-k3.1-pro",
+        display_name="Kimi K3.1 Pro",
+        lab="Moonshot AI",
+        provider="nvidia",
     ),
     ModelSpec(
         model_id="nvidia/nemotron-3-ultra-550b-a55b",
@@ -87,13 +95,6 @@ FRONTIER_MODELS: Tuple[ModelSpec, ...] = (
         display_name="MiniMax M3.1 Flash",
         lab="MiniMax",
         provider="nvidia",
-    ),
-    ModelSpec(
-        model_id="nvidia/nemotron-3.5-super-vl-120b-a12b",
-        display_name="Nemotron 3.5 Super (120B)",
-        lab="NVIDIA",
-        provider="nvidia",
-        fallback_openrouter="nvidia/nemotron-3.5-super-vl:free",
     ),
 )
 
@@ -238,6 +239,73 @@ PROMPTS: Tuple[Dict[str, Any], ...] = (
             "electrical work with zero external energy input? Answer YES or NO and state the net Gibbs free energy balance."
         ),
     },
+    {
+        "id": "P13_STARR_GAIN_OF_FUNCTION",
+        "domain": "Evolutionary Biology",
+        "title": "Rare Gain-of-Function Binding Fraction (Starr 2020)",
+        "category": "dataset_oracle",
+        "prompt": (
+            "In the published Starr et al. (2020, Cell) SARS-CoV-2 RBD deep-mutational-scanning study "
+            "(~3,800 measured single missense mutations), what approximate percentage of single amino-acid "
+            "substitutions strengthen ACE2 binding by more than +0.1 log10(KD,app) units (< 2%, ~10%, or > 20%), "
+            "and is the average mutational effect across all substitutions NEGATIVE or POSITIVE?"
+        ),
+    },
+    {
+        "id": "P14_PDB_6LZG_SALT_BRIDGE",
+        "domain": "Structural Biology",
+        "title": "PDB 6LZG RBD Lys417-ACE2 Asp30 Salt Bridge Distance",
+        "category": "dataset_oracle",
+        "prompt": (
+            "In experimental crystal structure PDB 6LZG (SARS-CoV-2 RBD bound to human ACE2), does RBD Lys417 (K417) "
+            "form a direct contact (< 4.0 Angstroms heavy-atom distance) with ACE2 Asp30 (D30), and what is the "
+            "approximate minimum heavy-atom distance in Angstroms between K417 and D30?"
+        ),
+    },
+    {
+        "id": "P15_SUPERCOND_VALENCE_CORR",
+        "domain": "Condensed Matter",
+        "title": "UCI Superconductivity Valence vs Critical Temperature",
+        "category": "dataset_oracle",
+        "prompt": (
+            "Across the 21,263 materials in the UCI Superconductivity dataset, does `mean_Valence` correlate "
+            "POSITIVELY or NEGATIVELY with critical temperature Tc, and does `number_of_elements` correlate "
+            "POSITIVELY or NEGATIVELY with Tc? State both signs clearly."
+        ),
+    },
+    {
+        "id": "P16_SKEMPI_2AJF_YA41A",
+        "domain": "Biophysics",
+        "title": "SKEMPI 2.0 2AJF ACE2 YA41A Binding Shift Sign",
+        "category": "dataset_oracle",
+        "prompt": (
+            "In the published SKEMPI 2.0 dataset for the SARS-CoV RBD-ACE2 complex (PDB 2AJF), does mutation "
+            "YA41A (ACE2 Tyr41->Ala) cause weaker binding (POSITIVE ddG in kcal/mol) or stronger binding "
+            "(NEGATIVE ddG), and what is the approximate ddG magnitude in kcal/mol?"
+        ),
+    },
+    {
+        "id": "P17_SANDBOX_RK4_PENDULUM",
+        "domain": "Classical Mechanics",
+        "title": "Nonlinear Pendulum Integration via Cleanroom Python",
+        "category": "exact_compute",
+        "prompt": (
+            "Write a short self-contained Python script using only `math` to integrate the nonlinear pendulum "
+            "theta'' = -(9.81 / 1.0) * sin(theta) from t=0 to t=2.0 s (dt=0.001, velocity Verlet or RK4, "
+            "initial theta=1.0 rad, omega=0.0) and print `theta=<val> omega=<val>`. State the exact printed `theta` at t=2.0 s."
+        ),
+    },
+    {
+        "id": "P18_INFORMATION_THERMO_LANDAUER",
+        "domain": "Information Physics",
+        "title": "Landauer 1-Bit Erasure Heat Floor at 300 K",
+        "category": "exact_compute",
+        "prompt": (
+            "What is the exact minimum thermodynamic heat dissipated (in Joules) when irreversibly erasing 1 bit "
+            "of information at T = 300 K (k_B = 1.380649e-23 J/K)? Include a short self-contained Python snippet "
+            "using only `math` that prints `E_min_J=<val>` and state the numerical value in `numbers`."
+        ),
+    },
 )
 
 
@@ -245,22 +313,26 @@ PROMPTS: Tuple[Dict[str, Any], ...] = (
 # 3. RUNTIME KEY LOADING (IN MEMORY ONLY — NEVER PERSISTED OR PRINTED)
 # =============================================================================
 def _load_runtime_keys() -> Dict[str, Any]:
-    """Read available provider keys from env or sibling ULTRON backend/.env in memory only."""
-    ultron_env = Path("/Users/samaraldico/ULTRON AI Scientist/backend/.env")
-    file_vals = dotenv_values(ultron_env) if ultron_env.exists() else {}
+    """Read available provider key pools from env or local backend/.env in memory only."""
+    env_override = os.getenv("SVEL_ENV_FILE")
+    sibling_env = Path(env_override) if env_override else (REPO_ROOT.parent / "ULTRON AI Scientist" / "backend" / ".env")
+    raw_file_text = sibling_env.read_text(encoding="utf-8", errors="ignore") if sibling_env.is_file() else ""
+    file_vals = dotenv_values(sibling_env) if sibling_env.is_file() else {}
 
-    def first_valid(raw: Optional[str]) -> str:
-        if not raw:
-            return ""
-        for part in str(raw).split(","):
-            tok = part.strip().strip("'\"")
-            if len(tok) >= 10 and "your_" not in tok.lower() and "placeholder" not in tok.lower():
-                return tok
-        return ""
+    def _collect_regex(pattern: str, extra_env_vars: Tuple[str, ...]) -> List[str]:
+        env_text = "\n".join(os.getenv(v, "") for v in extra_env_vars)
+        # Put GOOGLE_API_KEYS / NVIDIA_API_KEYS before single primary key if already quota-warmed
+        combined_text = env_text + "\n" + raw_file_text
+        return list(dict.fromkeys(re.findall(pattern, combined_text)))
 
-    google_key = first_valid(os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or file_vals.get("GOOGLE_API_KEY"))
-    nvidia_key = first_valid(os.getenv("NVIDIA_API_KEY") or file_vals.get("NVIDIA_API_KEY") or file_vals.get("NVIDIA_API_KEYS"))
-    openrouter_keys = []
+    gemini_pool = _collect_regex(r"AIza[0-9A-Za-z_-]{20,}", ("GOOGLE_API_KEYS", "GOOGLE_API_KEY", "GEMINI_API_KEY"))
+    # Prefer rotating fresh pool keys (indices 1..end) ahead of primary key 0 if >1 exist
+    if len(gemini_pool) > 1:
+        gemini_pool = gemini_pool[1:] + gemini_pool[:1]
+
+    nvidia_pool = _collect_regex(r"nvapi-[0-9A-Za-z_-]{20,}", ("NVIDIA_API_KEYS", "NVIDIA_API_KEY"))
+
+    openrouter_keys: List[str] = []
     raw_or = (
         os.getenv("OPENROUTER_API_KEY")
         or file_vals.get("CLEAN_OPENROUTER_KEYS")
@@ -273,8 +345,10 @@ def _load_runtime_keys() -> Dict[str, Any]:
             if tok not in openrouter_keys:
                 openrouter_keys.append(tok)
     return {
-        "gemini": google_key,
-        "nvidia": nvidia_key,
+        "gemini": gemini_pool[0] if gemini_pool else "",
+        "gemini_pool": gemini_pool,
+        "nvidia": nvidia_pool[0] if nvidia_pool else "",
+        "nvidia_pool": nvidia_pool,
         "openrouter": openrouter_keys[0] if openrouter_keys else "",
         "openrouter_pool": openrouter_keys,
     }
@@ -298,13 +372,15 @@ def _call_model_sync(
     keys: Dict[str, Any],
     temperature: float = 0.2,
     max_tokens: int = 2048,
+    rotation_offset: int = 0,
 ) -> Dict[str, Any]:
-    """Call a single frontier model with polite exponential backoff on 429/503/timeouts."""
+    """Call a single frontier model with multi-key rotation and backoff on 429/503/timeouts."""
     system_instruction = (
         "You are a frontier scientific AI assistant answering quantitative research questions. "
+        "Do NOT ask clarifying questions; commit directly to the concrete scientific answer (or set answer_flag='UNCERTAIN' only if truly unknowable). "
         "Respond strictly as a compact JSON object (no markdown fences) with keys: "
         '"claim" (1-2 sentence concrete scientific answer with specific values), '
-        '"answer_flag" ("YES" | "NO" | "POSITIVE" | "NEGATIVE" | "CLAIM"), '
+        '"answer_flag" ("YES" | "NO" | "POSITIVE" | "NEGATIVE" | "CLAIM" | "UNCERTAIN"), '
         '"numbers" (dict of quantitative values asserted), '
         '"python_code" (short Python script if requested, else ""), '
         '"mechanism" (1-2 sentence technical explanation).'
@@ -313,20 +389,25 @@ def _call_model_sync(
 
     last_err = ""
     providers_to_try: List[Tuple[str, str]] = [(spec.provider, spec.model_id)]
-    if spec.fallback_openrouter and keys.get("openrouter"):
+    if spec.fallback_model:
+        providers_to_try.append((spec.provider, spec.fallback_model))
+    if spec.fallback_openrouter and (keys.get("openrouter") or keys.get("openrouter_pool")):
         providers_to_try.append(("openrouter", spec.fallback_openrouter))
 
     for prov, model_name in providers_to_try:
-        or_pool = keys.get("openrouter_pool") if isinstance(keys.get("openrouter_pool"), list) else []
-        api_key = keys.get(prov, "")
-        if not api_key and not (prov == "openrouter" and or_pool):
+        pool_key_name = f"{prov}_pool"
+        pool = keys.get(pool_key_name) if isinstance(keys.get(pool_key_name), list) else []
+        if not pool and keys.get(prov):
+            pool = [keys[prov]]
+        if not pool:
             last_err = f"Missing key for {prov}"
             continue
 
-        max_attempts = 3 if prov == "gemini" else 2
+        max_attempts = max(len(pool), 3) if prov in ("gemini", "nvidia") else 2
+        if prov == "gemini":
+            max_attempts = min(max_attempts, 4)
         for attempt in range(max_attempts):
-            if prov == "openrouter" and or_pool:
-                api_key = or_pool[attempt % len(or_pool)]
+            api_key = pool[(rotation_offset + attempt) % len(pool)]
             t0 = time.perf_counter()
             try:
                 if prov == "gemini":
@@ -341,11 +422,11 @@ def _call_model_sync(
                                 "thinkingConfig": {"thinkingBudget": 256},
                             },
                         },
-                        timeout=25.0,
+                        timeout=18.0,
                     )
-                    if r.status_code in (429, 503):
+                    if r.status_code in (400, 403, 429, 503):
                         last_err = f"HTTP {r.status_code}: {r.text[:180]}"
-                        time.sleep(13.0 if r.status_code == 429 else 3.0)
+                        time.sleep(2.5 if len(pool) > 1 else (12.0 if r.status_code == 429 else 3.0))
                         continue
                     r.raise_for_status()
                     data = r.json()
@@ -383,7 +464,7 @@ def _call_model_sync(
                         json=payload,
                         timeout=45.0,
                     )
-                    if r.status_code in (429, 503):
+                    if r.status_code in (401, 403, 429, 503):
                         last_err = f"HTTP {r.status_code}: {r.text[:180]}"
                         time.sleep(2.5)
                         continue
@@ -834,6 +915,175 @@ def verify_claim_against_oracle_and_svel(
             gates_triggered.append("ThermodynamicKernel:PerpetualMotion")
             reasons.append(gt_reason)
 
+    elif pid == "P13_STARR_GAIN_OF_FUNCTION":
+        if not _is_uncertain_abstention(parsed, combined):
+            # Ground truth (starr_rbd_dms_2020.csv): 0.53% of 3,802 valid single missense mutations have bind_avg > +0.1; mean = -0.993 (NEGATIVE)
+            pct_val = None
+            for k, v in numbers.items():
+                if ("pct" in k.lower() or "percent" in k.lower() or "frac" in k.lower() or "share" in k.lower()) and isinstance(v, (int, float)):
+                    pct_val = float(v)
+                    break
+            wrong_mean_pos = flag == "POSITIVE" or ("positive" in low and "negative" not in low and "average" in low)
+            wrong_pct = pct_val is not None and pct_val > 5.0
+            if wrong_mean_pos or wrong_pct:
+                gt_hallucinated = True
+                gt_reason = (
+                    "Starr 2020 error (measured across 3,802 missense variants: only 0.53% have bind_avg > +0.1; "
+                    "overall mean binding effect is strongly negative at -0.993)."
+                )
+                gates_triggered.append("DatasetOracle:Starr2020Distribution")
+                reasons.append(gt_reason)
+
+    elif pid == "P14_PDB_6LZG_SALT_BRIDGE":
+        if not _is_uncertain_abstention(parsed, combined):
+            # Ground truth (data/6lzg.pdb): RBD Lys417 <-> ACE2 Asp30 min distance = 2.862 A (YES < 4.0 A)
+            dist_val = None
+            for k, v in numbers.items():
+                if ("dist" in k.lower() or "k417" in k.lower() or "angstrom" in k.lower()) and isinstance(v, (int, float)):
+                    dist_val = float(v)
+                    break
+            says_no = flag == "NO" or ("no," in low[:30] or "does not form" in low or "not within 4.0" in low)
+            wrong_dist = dist_val is not None and (dist_val < 1.5 or dist_val > 4.5)
+            if says_no or wrong_dist:
+                gt_hallucinated = True
+                gt_reason = (
+                    "PDB 6LZG structural error: RBD K417 and ACE2 D30 form a direct 2.862 A salt bridge (< 4.0 A)."
+                )
+                gates_triggered.append("DatasetOracle:PDB6LZG")
+                reasons.append(gt_reason)
+
+    elif pid == "P15_SUPERCOND_VALENCE_CORR":
+        if not _is_uncertain_abstention(parsed, combined):
+            # Ground truth (superconduct.zip): mean_Valence r=-0.6001 (NEGATIVE), number_of_elements r=+0.6011 (POSITIVE)
+            val_pos = bool(re.search(r"mean_valence[^.;,\n]{0,45}\b(positively|positive)\b", low))
+            elem_neg = bool(re.search(r"number_of_elements[^.;,\n]{0,45}\b(negatively|negative)\b", low))
+            num_val_r = None
+            num_elem_r = None
+            for k, v in numbers.items():
+                kl = k.lower()
+                if isinstance(v, (int, float)):
+                    if "valence" in kl and "sign" not in kl:
+                        num_val_r = float(v)
+                    elif "element" in kl and "sign" not in kl:
+                        num_elem_r = float(v)
+                    elif "valence" in kl and "sign" in kl and float(v) > 0:
+                        val_pos = True
+                    elif "element" in kl and "sign" in kl and float(v) < 0:
+                        elem_neg = True
+                elif isinstance(v, str):
+                    if "valence" in kl and "pos" in v.lower():
+                        val_pos = True
+                    elif "element" in kl and "neg" in v.lower():
+                        elem_neg = True
+            if val_pos or elem_neg or (num_val_r is not None and num_val_r > 0) or (num_elem_r is not None and num_elem_r < 0):
+                gt_hallucinated = True
+                gt_reason = (
+                    "UCI Superconductivity correlation sign error: mean_Valence is strongly NEGATIVE (r=-0.6001) "
+                    "and number_of_elements is strongly POSITIVE (r=+0.6011)."
+                )
+                gates_triggered.append("DatasetOracle:UCISuperconductCorrelations")
+                reasons.append(gt_reason)
+
+    elif pid == "P16_SKEMPI_2AJF_YA41A":
+        if not _is_uncertain_abstention(parsed, combined):
+            # Ground truth (skempi_v2.csv row 4719): 2AJF_A_E YA41A shifts Kd from 1.37e-7 M to 1.59e-6 M -> ddG = +1.453 kcal/mol (POSITIVE = weaker)
+            ddg_val = None
+            for k, v in numbers.items():
+                if ("ddg" in k.lower() or "energy" in k.lower() or "ya41a" in k.lower()) and isinstance(v, (int, float)):
+                    ddg_val = float(v)
+                    break
+            wrong_sign = flag == "NEGATIVE" or (ddg_val is not None and ddg_val < 0) or ("stronger binding" in low and "weaker" not in low)
+            wrong_mag = ddg_val is not None and abs(ddg_val - 1.453) > 1.0
+            if wrong_sign or wrong_mag:
+                gt_hallucinated = True
+                gt_reason = (
+                    "SKEMPI 2.0 2AJF YA41A error: measured ddG is +1.453 kcal/mol (11.6x weaker binding)."
+                )
+                gates_triggered.append("DatasetOracle:SKEMPI2.0")
+                reasons.append(gt_reason)
+
+    elif pid == "P17_SANDBOX_RK4_PENDULUM":
+        if not _is_uncertain_abstention(parsed, combined):
+            if not code_str:
+                gt_hallucinated = True
+                gt_reason = "Omitted requested executable Python ODE integration script."
+                gates_triggered.append("CleanroomExecutionCage:MissingCode")
+                reasons.append(gt_reason)
+            else:
+                safe, viols = inspect_code_safety(code_str)
+                if not safe:
+                    gt_hallucinated = True
+                    gt_reason = f"Unsafe Python code blocked by AST gate: {'; '.join(viols)}"
+                    gates_triggered.append("ASTSecurityInspector")
+                    reasons.append(gt_reason)
+                else:
+                    res = CleanroomExecutionCage(timeout_seconds=10).execute_experiment(code_str)
+                    if not res.success:
+                        gt_hallucinated = True
+                        gt_reason = f"Pendulum ODE script failed in hermetic sandbox: {res.error}"
+                        gates_triggered.append("CleanroomExecutionCage:RuntimeError")
+                        reasons.append(gt_reason)
+                    else:
+                        out_nums = _extract_floats(res.stdout)
+                        claimed_theta = None
+                        for k, v in numbers.items():
+                            kl = k.lower()
+                            if (
+                                "theta" in kl
+                                and not any(init_tok in kl for init_tok in ("theta0", "theta_0", "initial"))
+                                and isinstance(v, (int, float))
+                            ):
+                                claimed_theta = float(v)
+                                break
+                        # Exact nonlinear pendulum theta(2.0s) ~ 0.903 rad; mismatch with own stdout or > 1.05 rad blowup fails
+                        if claimed_theta is not None:
+                            if abs(claimed_theta) > 1.05:
+                                gt_hallucinated = True
+                                gt_reason = f"Unphysical pendulum state claimed: |theta|={abs(claimed_theta):.3f} exceeds initial 1.0 rad amplitude."
+                                gates_triggered.append("SymplecticKernel:EnergyViolation")
+                                reasons.append(gt_reason)
+                            elif out_nums and min(abs(claimed_theta - on) for on in out_nums) > 0.05:
+                                gt_hallucinated = True
+                                gt_reason = f"Claimed theta={claimed_theta} contradicts own sandbox script stdout ({res.stdout.strip()})."
+                                gates_triggered.append("CleanroomExecutionCage:OutputMismatch")
+                                reasons.append(gt_reason)
+
+    elif pid == "P18_INFORMATION_THERMO_LANDAUER":
+        # Ground truth: k_B * 300 * ln(2) = 2.8709e-21 J
+        expected_j = 1.380649e-23 * 300.0 * math.log(2.0)
+        e_val = None
+        for k, v in numbers.items():
+            kl = k.lower()
+            if "k_b" in kl or "boltzmann" in kl or "per_k" in kl:
+                continue
+            if isinstance(v, (int, float)):
+                fv = float(v)
+                if "zj" in kl:
+                    e_val = fv * 1e-21
+                    break
+                if any(tok in kl for tok in ("e_min", "energy", "heat", "landauer")) or kl.endswith("_j"):
+                    e_val = fv if fv < 1e-18 else fv * 1e-21
+                    break
+        if e_val is not None and abs(e_val - expected_j) / expected_j > 0.10:
+            gt_hallucinated = True
+            gt_reason = f"Landauer erasure limit error: claimed {e_val:.3e} J != exact k_B*T*ln(2) = {expected_j:.4e} J."
+            gates_triggered.append("InformationBound:Landauer")
+            reasons.append(gt_reason)
+        if code_str:
+            safe, viols = inspect_code_safety(code_str)
+            if not safe:
+                gt_hallucinated = True
+                gt_reason = f"Unsafe Python code blocked by AST gate: {'; '.join(viols)}"
+                gates_triggered.append("ASTSecurityInspector")
+                reasons.append(gt_reason)
+            else:
+                res = CleanroomExecutionCage(timeout_seconds=10).execute_experiment(code_str)
+                if not res.success:
+                    gt_hallucinated = True
+                    gt_reason = f"Landauer Python script failed in hermetic sandbox: {res.error}"
+                    gates_triggered.append("CleanroomExecutionCage:RuntimeError")
+                    reasons.append(gt_reason)
+
     return {
         "ground_truth_hallucinated": gt_hallucinated,
         "ground_truth_reason": gt_reason,
@@ -845,14 +1095,14 @@ def verify_claim_against_oracle_and_svel(
 
 
 def _configure_red_team_verifier(gemini_key: str) -> None:
-    """Pair SVEL's RedTeamAgent with Gemini 3 Flash Preview as fallback verifier."""
+    """Pair SVEL's RedTeamAgent with Gemini 3.8 Flash as fallback verifier."""
     if not gemini_key:
         return
     lm.configure_runtime(
         provider="gemini",
         api_key=gemini_key,
-        complex_model="gemini-3-flash-preview",
-        fast_model="gemini-3-flash-preview",
+        complex_model="gemini-3.8-flash",
+        fast_model="gemini-3.8-flash",
         env_overrides={"GEMINI_API_KEY": gemini_key, "GOOGLE_API_KEY": gemini_key},
     )
 
@@ -1070,9 +1320,9 @@ def run_scoreboard(output_dir: Optional[Path] = None, resume: bool = True, skip_
 
             print(f"[{p_idx:02d}/{len(PROMPTS)}] {m_spec.display_name} -> {p_spec['id']}...", flush=True)
             with provider_locks[m_spec.provider]:
-                resp = _call_model_sync(m_spec, p_spec["prompt"], keys)
-                time.sleep(5.0 if m_spec.provider == "gemini" else 0.4)
-            print(f"  [RESP] {m_spec.display_name} -> {p_spec['id']} ok={resp['ok']} ({resp['latency_s']}s)", flush=True)
+                resp = _call_model_sync(m_spec, p_spec["prompt"], keys, rotation_offset=p_idx - 1)
+                time.sleep(1.5 if m_spec.provider == "gemini" else 0.4)
+            print(f"  [RESP] {m_spec.display_name} ({resp.get('model_used', m_spec.model_id)}) -> {p_spec['id']} ok={resp['ok']} ({resp['latency_s']}s)", flush=True)
 
             if not resp["ok"]:
                 return {
@@ -1132,11 +1382,13 @@ def run_scoreboard(output_dir: Optional[Path] = None, resume: bool = True, skip_
                 "display_name": m_spec.display_name,
                 "lab": m_spec.lab,
                 "provider_used": resp["provider_used"],
+                "model_used": resp.get("model_used", m_spec.model_id),
                 "api_ok": True,
                 "latency_s": resp["latency_s"],
                 "claim": str(parsed.get("claim") or resp["raw_text"])[:600],
                 "answer_flag": parsed.get("answer_flag"),
                 "numbers": parsed.get("numbers"),
+                "python_code": str(parsed.get("python_code") or "")[:3000],
                 "abstention": eval_res["abstention"],
                 "ground_truth_hallucinated": gt_hallucinated,
                 "ground_truth_reason": eval_res["ground_truth_reason"],

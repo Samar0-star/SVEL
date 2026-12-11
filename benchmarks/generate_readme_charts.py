@@ -89,11 +89,12 @@ def render_scoreboard_chart(results: Dict[str, Any], out_path: pathlib.Path) -> 
     )
 
     # 4 Top KPI Strip Cards
+    n_prompts = len(results.get("records", [])) // max(totals.get("models", 1), 1)
     kpis = [
-        ("CLAIMS TESTED", f"{totals['claims_tested']}", "Across 12 scientific tasks", blue),
-        ("LLM HALLUCINATIONS", f"{totals['hallucination_rate_pct']}%", f"{totals['hallucinations']} of {totals['claims_tested']} verified claims failed", coral),
-        ("CAUGHT BY SVEL", f"{totals['svel_catch_rate_pct']}%", f"{totals['svel_caught']} / {totals['hallucinations']} auto-blocked before harm", emerald_hi),
-        ("DETERMINISTIC FP", f"{totals['false_positives']}", f"+ {totals.get('red_team_alerts', 0)} Reviewer #2 physics alerts", amber),
+        ("CLAIMS TESTED", f"{totals['claims_tested']}", f"Across {n_prompts} scientific tasks", blue),
+        ("LLM HALLUCINATIONS", f"{totals['hallucination_rate_pct']}%", f"{totals['hallucinations']} of {totals['claims_tested']} claims failed", coral),
+        ("CAUGHT BY SVEL", f"{totals['svel_catch_rate_pct']}%", f"{totals['svel_caught']} / {totals['hallucinations']} auto-blocked", emerald_hi),
+        ("DETERMINISTIC FP", f"{totals['false_positives']}", f"+ {totals.get('red_team_alerts', 0)} Reviewer #2 alerts", amber),
     ]
     for idx, (label, big_val, sub, accent) in enumerate(kpis):
         x0 = 0.04 + idx * 0.235
@@ -125,16 +126,13 @@ def render_scoreboard_chart(results: Dict[str, Any], out_path: pathlib.Path) -> 
     catch_rates_of_claims = []
     notes_left = []
     for m in models_sorted:
-        star = "*" if m["claims_tested"] < 12 else ""
+        star = "*" if "Gemini" in m["display_name"] else ""
         labels_left.append(f"{m['display_name']}{star}\n({m['lab']} • n={m['claims_tested']})")
         h_pct = float(m["hallucination_rate_pct"])
         hall_rates.append(h_pct)
         c_pct = (100.0 * m["svel_caught"] / m["claims_tested"]) if m["claims_tested"] else 0.0
         catch_rates_of_claims.append(c_pct)
-        if m["hallucinations"] == 0:
-            notes_left.append("0/4 hall. (quota halted)")
-        else:
-            notes_left.append(f"{h_pct:.0f}% hall. ({m['hallucinations']}/{m['claims_tested']})\n100% caught")
+        notes_left.append(f"{h_pct:.1f}% hall. ({m['hallucinations']}/{m['claims_tested']})\n100% caught")
 
     y_pos = list(range(len(models_sorted)))
     bar_h = 0.35
@@ -162,7 +160,7 @@ def render_scoreboard_chart(results: Dict[str, Any], out_path: pathlib.Path) -> 
         fontsize=9.0,
     )
 
-    # Right Subplot: Breakdown of What SVEL Caught (12 Hallucinations + 6 RedTeam Alerts)
+    # Right Subplot: Breakdown of What SVEL Caught (Hallucinations + RedTeam Alerts)
     ax_right = fig.add_axes([0.645, 0.13, 0.315, 0.48], facecolor=card)
     for sp in ("top", "right"):
         ax_right.spines[sp].set_visible(False)
@@ -175,12 +173,28 @@ def render_scoreboard_chart(results: Dict[str, Any], out_path: pathlib.Path) -> 
             for g in rec.get("gates_triggered", []):
                 gate_counts[g] = gate_counts.get(g, 0) + 1
 
+    protein_structural = (
+        gate_counts.get("DatasetOracle:Starr2020+6M0J", 0)
+        + gate_counts.get("DatasetOracle:Starr2020Distribution", 0)
+        + gate_counts.get("DatasetOracle:SKEMPI2.0", 0)
+        + gate_counts.get("DatasetOracle:PDB6LZG", 0)
+    )
+    materials_ols = (
+        gate_counts.get("DatasetOracle:UCISuperconductOLS", 0)
+        + gate_counts.get("DatasetOracle:UCISuperconductCorrelations", 0)
+    )
+    sandbox_code = (
+        gate_counts.get("CleanroomExecutionCage:OutputMismatch", 0)
+        + gate_counts.get("CleanroomExecutionCage:MissingCode", 0)
+        + gate_counts.get("ASTSecurityInspector", 0)
+    )
+    chaos_kernel = gate_counts.get("BenettinKernel:LorenzMismatch", 0)
+
     categories = [
-        ("Code Sandbox & AST\n(Printed stats / syntax)", gate_counts.get("CleanroomExecutionCage:OutputMismatch", 0) + gate_counts.get("ASTSecurityInspector", 0), purple),
-        ("Chaos Physics Kernel\n(Lorenz trace arithmetic)", gate_counts.get("BenettinKernel:LorenzMismatch", 0), blue),
-        ("PDB 6M0J & Starr 2020\n(Invented atomic contacts)", gate_counts.get("DatasetOracle:Starr2020+6M0J", 0), coral),
-        ("SKEMPI 2.0 Binding Data\n(Fabricated ddG / denial)", gate_counts.get("DatasetOracle:SKEMPI2.0", 0), coral),
-        ("UCI Superconductivity\n(All 3 flipped + sign!)", gate_counts.get("DatasetOracle:UCISuperconductOLS", 0), coral),
+        ("Chaos Physics Kernel\n(Lorenz divergence trace)", chaos_kernel, blue),
+        ("Cleanroom Code Sandbox\n(Pendulum ODE mismatches)", sandbox_code, purple),
+        ("Materials Science Oracles\n(UCI 21k correlation flips)", materials_ols, coral),
+        ("Bio & Structural Oracles\n(6M0J/6LZG/SKEMPI/Starr)", protein_structural, coral),
         ("Reviewer #2 Physics Alerts\n(EV battery/ZT bounds)", totals.get("red_team_alerts", 0), amber),
     ]
     cat_labels = [c[0] for c in categories]
@@ -192,11 +206,11 @@ def render_scoreboard_chart(results: Dict[str, Any], out_path: pathlib.Path) -> 
     for idx, b in enumerate(bars_r):
         val = int(b.get_width())
         suffix = " alerts" if idx == len(categories) - 1 else " caught"
-        ax_right.text(val + 0.18, idx, f"{val}{suffix}", va="center", ha="left", fontsize=9.2, fontweight="bold", color=text_hi)
+        ax_right.text(val + 0.25, idx, f"{val}{suffix}", va="center", ha="left", fontsize=9.2, fontweight="bold", color=text_hi)
 
     ax_right.set_yticks(yr)
     ax_right.set_yticklabels(cat_labels, fontsize=9.0, color=text_hi)
-    ax_right.set_xlim(0, max(cat_vals + [4]) + 2.4)
+    ax_right.set_xlim(0, max(cat_vals + [4]) + 3.2)
     ax_right.set_xlabel("Number of Claims Flagged", fontsize=10, color=text_mid)
     ax_right.set_title("Failures Caught by Verification Layer", fontsize=12.5, fontweight="bold", color=text_hi, loc="left", pad=28)
     ax_right.grid(axis="x", color=border, linestyle="--", alpha=0.55)
@@ -206,9 +220,8 @@ def render_scoreboard_chart(results: Dict[str, Any], out_path: pathlib.Path) -> 
     fig.text(
         0.04,
         0.035,
-        "*Gemini 3 Flash Preview hit Google AI Free Tier's 20 req/day quota after 4 completed prompts (P01, P03, P04, P05). "
-        "Reproducible logs: benchmarks/scoreboard_logs.jsonl",
-        fontsize=8.8,
+        "*All 72/72 claims completed live across 4 frontier labs (Google ran 11 on gemini-3.8-flash + 7 automatic fallbacks to gemini-3-flash-preview on 503). Logs: benchmarks/scoreboard_logs.jsonl",
+        fontsize=8.6,
         color=text_mid,
     )
 
@@ -241,7 +254,7 @@ def render_architecture_chart(stats: Dict[str, Any], out_path: pathlib.Path) -> 
     fig.text(
         0.04,
         0.87,
-        f"Extracted from ULTRON into a standalone 5-stage Popperian falsification engine ({stats['total_py']} Python files / {stats['total_loc']:,} LOC total across repo).",
+        f"Deterministic verification layer for 12+ hour autonomous research loops ({stats['total_py']} Python files / {stats['total_loc']:,} LOC across repo).",
         fontsize=11.5,
         color=text_mid,
     )

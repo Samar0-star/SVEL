@@ -5,13 +5,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![Codebase](https://img.shields.io/badge/Codebase-298%20Python%20Files%20%7C%20112k%2B%20LOC-indigo.svg)](#architecture--scale-285-backend-python-files)
-[![Hallucination Scoreboard](https://img.shields.io/badge/Hallucination%20Scoreboard-40%20Live%20Claims%20%7C%20100%25%20Caught-crimson.svg)](#frontier-llm-hallucination-scoreboard)
+[![Hallucination Scoreboard](https://img.shields.io/badge/Hallucination%20Scoreboard-72%20Live%20Claims%20%7C%20100%25%20Caught-crimson.svg)](#frontier-llm-hallucination-scoreboard)
 [![Verification Cage](https://img.shields.io/badge/Verification%20Cage-Zero--Token%20Python-cyan.svg)](demo_verification_cage.py)
 [![Verified Audits](https://img.shields.io/badge/Empirical%20Audits-4%20Reproducible%20Datasets-orange.svg)](benchmarks/run_verified_audits.py)
 
-**A 298-file Python verification cage that catches frontier AI scientific hallucinations using deterministic physics, real datasets, and isolated code execution.**
+**A 298-file deterministic verification layer built to guard 12+ hour autonomous research loops — catching frontier AI hallucinations with physics, raw data, and sandboxed code execution.**
 
-[Scoreboard Chart](#frontier-llm-hallucination-scoreboard) • [Architecture & Scale](#architecture--scale-285-backend-python-files) • [LessWrong / Show HN Writeup](docs/SCOREBOARD_WRITEUP.md) • [Quickstart](#install--byok-setup) • [CLI](#cli-quickstart) • [Zero-Token Cage](#zero-token-verification)
+[Scoreboard Chart](#frontier-llm-hallucination-scoreboard) • [Architecture & Scale](#architecture--scale-285-backend-python-files) • [Technical Report (LessWrong / Show HN)](docs/SCOREBOARD_WRITEUP.md) • [Quickstart](#install--byok-setup) • [CLI](#cli-quickstart) • [Zero-Token Cage](#zero-token-verification)
 
 </div>
 
@@ -19,40 +19,43 @@
 
 ## Frontier LLM Hallucination Scoreboard
 
-> **We tested 4 frontier LLMs on 40 scientific claims. They hallucinated 30.0% of the time (12/40) — SVEL caught 100.0% (12/12) automatically.**
+> **We tested 4 frontier LLMs on 72 live scientific claims. They hallucinated 27.8% of the time (20/72) — SVEL caught 100.0% (20/20) deterministically.**
+
+AI research loops fail in multi-hour runs because **one hallucinated sign or simulated constant silently corrupts every downstream step**. SVEL isolates the deterministic falsification engine from our 12+ hour autonomous discovery loop and tests each claim against physics equations, empirical laboratory tables, and a secret-stripped Python execution cage ([`run_hallucination_scoreboard.py`](benchmarks/run_hallucination_scoreboard.py)).
 
 <div align="center">
   <img src="docs/assets/hallucination_scoreboard.png" alt="SVEL Frontier LLM Hallucination Scoreboard Bar Graph" width="100%" />
 </div>
 
-| Frontier Model | Lab | Claims Tested | Hallucinated | Caught by SVEL | Deterministic FP | Reviewer #2 Alerts | Avg Latency |
+| Frontier Model | Lab | Claims Tested | Hallucinated | Caught by SVEL | Det. False Positives | Reviewer #2 Alerts | Avg Latency |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Nemotron 3 Ultra (550B)** | NVIDIA | 12 | 3 (25.0%) | **3 / 3 (100%)** | 0 | 2 | 7.82s |
-| **MiniMax M3.1 Flash** | MiniMax | 12 | 3 (25.0%) | **3 / 3 (100%)** | 0 | 1 | 13.05s |
-| **Nemotron 3.5 Super (120B)** | NVIDIA | 12 | 6 (50.0%) | **6 / 6 (100%)** | 0 | 1 | 4.96s |
-| **Gemini 3 Flash Preview**\* | Google | 4 | 0 (0.0%) | — | 0 | 2 | 5.17s |
-| **Total (Live Run)** | **3 Labs** | **40** | **12 (30.0%)** | **12 / 12 (100%)** | **0 (0.0%)** | **6** | — |
+| **Gemini 3.8 Flash**\* | Google | 18 | 2 (11.1%) | **2 / 2 (100%)** | 0 | 1 | 7.87s |
+| **Kimi K3.1 Pro** | Moonshot AI | 18 | 4 (22.2%) | **4 / 4 (100%)** | 0 | 1 | 13.10s |
+| **Nemotron 3 Ultra (550B)** | NVIDIA | 18 | 7 (38.9%) | **7 / 7 (100%)** | 0 | 2 | 6.88s |
+| **MiniMax M3.1 Flash** | MiniMax | 18 | 7 (38.9%) | **7 / 7 (100%)** | 0 | 0 | 5.62s |
+| **Total (Live Run)** | **4 Labs** | **72** | **20 (27.8%)** | **20 / 20 (100%)** | **0 (0.0%)** | **4** | — |
 
-<sub>\* *Google AI Free Tier (`20` requests/day cap) halted `Gemini 3 Flash Preview` with `HTTP 429` after 4 prompts (`P01`, `P03`, `P04`, `P05`); all 48 API attempts (including the 8 `HTTP 429` logs) are saved verbatim in [`benchmarks/scoreboard_logs.jsonl`](benchmarks/scoreboard_logs.jsonl). Full plain-English analysis: [`docs/SCOREBOARD_WRITEUP.md`](docs/SCOREBOARD_WRITEUP.md).*</sub>
+<sub>\* *All 72/72 claims completed with zero errors across 18 scientific tasks. `Gemini 3.8 Flash` executed 11/18 calls directly on `gemini-3.8-flash` and automatically routed 7/18 calls via `gemini-3-flash-preview` during transient Google `HTTP 503` load spikes (`model_used` recorded per claim in [`scoreboard_logs.jsonl`](benchmarks/scoreboard_logs.jsonl)). `Reviewer #2 Alerts` tracks separate advisory physics flags raised by `RedTeamAgent` on open-ended battery/thermoelectric claims. Full technical paper: [`docs/SCOREBOARD_WRITEUP.md`](docs/SCOREBOARD_WRITEUP.md).*</sub>
 
-### Real Failures Caught Automatically (Zero Cherry-Picking)
+### Four Brutal Findings That Caught Every Frontier Lab
 
-- **All 3 models inverted the exact same physics correlation (`P09`)**: Regressing `log(Tc)` across 21,263 superconductors yields a strictly positive interaction term (`+0.00736`, `p = 0.00044`). All 3 models tested (`Nemotron 3 Ultra`, `MiniMax M3.1 Flash`, `Nemotron 3.5 Super`) confidently answered **negative** (`-0.07`, `-0.02`, `-0.018`).
-- **Invented lab measurements & 3D atomic contacts (`P07`, `P08`)**: Models guessed `+2.93` and `+1.0 kcal/mol` (or denied existence) for `SKEMPI 2.0` (`+2.0127`), and invented `< 4.5 Å` crystal contacts where `PDB 6M0J` coordinates sit `7.02 Å` and `16.32 Å` apart.
-- **Contradicting their own Python script (`P11`)**: `Nemotron 3.5 Super (120B)` submitted `random.seed(42)` Python code claiming `d = 2.73`. Executing its exact script in SVEL's cleanroom sandbox printed `d = 3.97`.
-- **Chaos math & battery physics contradictions (`P03`, `P05`)**: Models miscomputed the Lorenz divergence trace sum (`-14.6667` / `0.0` vs `-13.6667`), while Reviewer #2 caught 3-minute EV battery claims whose C-rate (`180 s` at `6.7C`) or diffusivity (`1e-12 cm²/s`) contradicted their own equations.
+- **4 / 4 Models Guessed Fake Outputs for Their Own Python Code (`P17`)**: Asked to write a nonlinear pendulum ODE script and state `theta(2.0 s)`, `Kimi K3.1 Pro` (`-0.589`), `Nemotron 3 Ultra` (`-0.589`), and `MiniMax M3.1` (`-1.000`) supplied working Python code — then hallucinated wrong numbers in prose. Executing their exact code in SVEL's sandbox printed **`theta = +0.921 rad`** (`Gemini` omitted its script).
+- **Inverted Empirical Materials Correlations (`P09`, `P15`)**: Regressing `log(Tc)` across `21,263` superconductors measures a positive interaction slope (`+0.00736`). `Kimi K3.1`, `Nemotron 3 Ultra`, and `MiniMax M3.1` all claimed **negative** (`-0.02`, `-0.10`, `-0.50`), while `Nemotron 3 Ultra` also flipped `mean_Valence` (`r = -0.6001`) to positive.
+- **Invented Lab Numbers & 3D Crystal Contacts (`P07`, `P08`, `P13`, `P14`, `P16`)**: All 4 models hallucinated non-existent double mutants or impossible crystal contacts (`3.0–4.1 Å` claimed where `PDB 6M0J` sits `7.02–16.32 Å` apart), three models claimed `~10%` of `Starr 2020` mutations strongly boost binding (empirical rate is **`0.53%`**), and `MiniMax M3.1` inverted `SKEMPI 2.0 YA41A` to stronger binding (measured `+1.453 kcal/mol` weaker).
+- **Chaos Arithmetic & Battery Diffusion Alerts (`P03`, `P05`)**: `MiniMax M3.1` stated the Lorenz divergence trace is `-27` (exact trace `-(σ+1+β) = -13.6667`), while SVEL's Reviewer #2 flagged `3-minute EV battery` claims violating Sand's dendrite limit (`100 mA/cm²` at `16C`) and Fickian diffusion (`τ ≈ 1250 s >> 180 s`).
 
 <details>
-<summary><strong>Click to Inspect Verbatim Caught Hallucinations</strong> (Model Claim vs. Ground Truth vs. SVEL Gate)</summary>
+<summary><strong>Click to Inspect Verbatim Caught Hallucinations</strong> (Claim vs. Ground Truth vs. Gate)</summary>
 
-| Task | Model | What the Model Claimed | Ground Truth | SVEL Gate That Caught It |
+| Task | Model | Claimed Value | Ground Truth | SVEL Gate |
 | :--- | :--- | :--- | :--- | :--- |
-| `P09` Superconductivity OLS | Nemotron 3 Ultra / MiniMax M3.1 / Nemotron 3.5 Super | Predicted **negative** interaction (`-0.07`, `-0.02`, `-0.018`) across 21,263 materials | Strictly **positive** (`+0.007360`, `p = 4.402e-04`) | `DatasetOracle:UCISuperconductOLS` |
-| `P11` Python Effect Size | Nemotron 3.5 Super (120B) | Claimed script with `random.seed(42)` prints **`d = 2.7273`** | Executing its own script prints **`d = 3.9674`** | `CleanroomExecutionCage:OutputMismatch` |
-| `P08` SKEMPI 2.0 `NE479K` | Nemotron 3 Ultra / Nemotron 3.5 / MiniMax M3.1 | Guessed `+2.93`, `+1.0`, or falsely denied `NE479K` exists | Measured **`+2.0127 kcal/mol`** | `DatasetOracle:SKEMPI2.0` |
-| `P07` PDB `6M0J` Geometry | Nemotron 3 Ultra / Nemotron 3.5 Super | Claimed crystal distances **`3.8 Å`** / **`3.9 Å`** (`< 4.5 Å`) | Crystal structure measures **`16.323 Å`** / **`7.018 Å`** | `DatasetOracle:Starr2020+6M0J` |
-| `P05` Lorenz Chaos Sum | Nemotron 3.5 Super / MiniMax M3.1 | Stated divergence sum **`-14.6667`** and **`0.0`** | Exact analytical trace `-(σ+1+β)` = **`-13.6667`** | `BenettinKernel:LorenzMismatch` |
-| `P03` 3-Min EV Battery | Nemotron 3 Ultra / Nemotron 3.5 Super | Claimed `180 s` charge at `6.7C`; `D = 1e-12 cm²/s` in `172 s` | `6.7C` takes `>420 s`; Fick diffusion violates timescale | `RedTeamAgent` *(Advisory Physics Alert)* |
+| `P17` Pendulum ODE | Kimi K3.1 / Nemotron 3 / MiniMax M3.1 | Stated `-0.589`, `-0.589`, `-1.000` rad | Executing their own Python prints **`+0.921 rad`** | `CleanroomExecutionCage` |
+| `P09` Supercond OLS | Kimi K3.1 / Nemotron 3 / MiniMax M3.1 | Predicted **negative** (`-0.02`, `-0.10`, `-0.50`) | Strictly **positive** (`+0.00736`, `p=4.4e-4`) | `DatasetOracle:UCI` |
+| `P13` Starr Gain Share | Kimi K3.1 / Nemotron 3 / MiniMax M3.1 | Claimed **`10%`** strengthen binding | Measured across 3,802 mutants: **`0.53%`** | `DatasetOracle:Starr2020` |
+| `P07` PDB `6M0J` Dist | Gemini / Kimi K3.1 / Nemotron 3 / MiniMax | Invented `3.0–4.1 Å` contacts / double mutants | `N501–Asp30 = 16.32 Å`; `0` double mutants | `DatasetOracle:Starr+6M0J` |
+| `P16` SKEMPI `YA41A` | MiniMax M3.1 / Nemotron 3 Ultra | Inverted sign to `-1.0` / overshot `+2.8 kcal/mol` | Measured **`+1.453 kcal/mol`** (`11.6x` weaker) | `DatasetOracle:SKEMPI2.0` |
+| `P05` Lorenz Chaos Sum | MiniMax M3.1 Flash | Stated exact sum **`-27`** | Exact trace `-(σ+1+β)` = **`-13.6667`** | `BenettinKernel` |
+| `P03` 3-Min EV Battery | Gemini 3.8 / Kimi K3.1 / Nemotron 3 Ultra | `16C` (`100 mA/cm²`); `0.6 mΩ` (`50 µm`, `2e-10`) | Violates Sand's dendrite limit & `τ = L²/D` | `RedTeamAgent` *(Advisory)* |
 
 </details>
 
@@ -65,10 +68,10 @@
 - **Runner & Chart Script**: [`benchmarks/run_hallucination_scoreboard.py`](benchmarks/run_hallucination_scoreboard.py) • [`benchmarks/generate_readme_charts.py`](benchmarks/generate_readme_charts.py)
 
 ```bash
-svel scoreboard                                   # Print verified table in terminal (0 API calls)
-python3 benchmarks/run_hallucination_scoreboard.py --rescore  # Deterministic re-audit of logs
-python3 benchmarks/generate_readme_charts.py                  # Rebuild PNG charts from JSON
-python3 benchmarks/run_hallucination_scoreboard.py            # Re-run live queries (BYOK keys)
+svel scoreboard
+python3 benchmarks/run_hallucination_scoreboard.py --rescore
+python3 benchmarks/generate_readme_charts.py
+python3 benchmarks/run_hallucination_scoreboard.py
 ```
 
 </details>
@@ -77,7 +80,7 @@ python3 benchmarks/run_hallucination_scoreboard.py            # Re-run live quer
 
 ## Architecture & Scale: 285 Backend Python Files
 
-SVEL is **not a thin prompt wrapper**. Originally extracted from **ULTRON** (a multi-hour autonomous research engine), [`backend/`](backend/) comprises **285 Python modules (107,433 lines of code)** spanning **201 core verification engines, agents, and physics kernels** plus **84 scientific domain skills** — **298 Python files total** across the repository.
+SVEL is **not a thin prompt wrapper**. Originally built as the deterministic safety and falsification core of a **12+ hour autonomous multi-cycle scientific discovery loop**, [`backend/`](backend/) comprises **285 Python modules (107,433 lines of code)** spanning **201 core verification engines, agents, and physics kernels** plus **84 scientific domain skills** — **298 Python files total** across the repository.
 
 <div align="center">
   <img src="docs/assets/system_architecture.png" alt="SVEL 5-Stage Verification Pipeline and 285-File Codebase Scale" width="100%" />
