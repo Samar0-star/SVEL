@@ -1,0 +1,68 @@
+{
+  "mission_id": "deep_nasa_fulton_g4h",
+  "research_question": "Across all 6,476 confirmed exoplanets in data/nasa_exoplanets_live.csv, test whether short-period small transiting planets (pl_orbper < 100 days, pl_rade <= 4.0 R_earth) separate cleanly around the 1.7-1.9 R_earth radius gap and whether Jovian gas giants (pl_bmasse > 100 M_earth) exhibit robustly higher host-star metallicity [Fe/H] (`st_met`) than sub-Neptune/terrestrial planets (`pl_bmasse < 30 M_earth`) after controlling for discovery method and stellar mass.",
+  "domain": "physics",
+  "baseline_llm": "SVEL Focused Loop Agent",
+  "survivor_tier": "STRUCTURAL",
+  "runtime_hours": 0.1,
+  "compiled_at": "2026-12-11T13:48:55.698663",
+  "master_notebook_path": "experiments/agent_nasa_exoplanets_fulton_g4h.ipynb",
+  "hypotheses": [
+    {
+      "id": "H-01",
+      "statement": "Among short-period small transiting exoplanets (discoverymethod == 'Transit', pl_orbper < 100 days, pl_rade <= 4.0 R_earth) in data/nasa_exoplanets_live.csv, the planetary radius distribution (pl_rade) is significantly multimodal rather than unimodal, exhibiting a local density minimum (radius valley) within 1.7 <= pl_rade <= 1.9 R_earth that separates rocky super-Earths (pl_rade < 1.7) from volatile-rich sub-Neptunes (pl_rade > 1.9).",
+      "equation": "f(pl_rade | pl_orbper < 100, pl_rade <= 4.0, discoverymethod='Transit') = w * N(mu_1, sigma_1^2) + (1 - w) * N(mu_2, sigma_2^2); mu_1 < 1.7 <= R_valley <= 1.9 < mu_2, Delta_BIC(1-comp - 2-comp) > 10, Hartigan_dip_p < 0.05",
+      "confidence": 0.88,
+      "status": "SURVIVED",
+      "survivor_tier": "STRUCTURAL"
+    },
+    {
+      "id": "H-02",
+      "statement": "Jovian gas giants (pl_bmasse > 100 M_earth) exhibit a statistically significant positive host-star metallicity offset (st_met, in dex [Fe/H]) compared to sub-Neptune and terrestrial planets (pl_bmasse < 30 M_earth) in data/nasa_exoplanets_live.csv, and this excess metallicity persists after controlling for host stellar mass (st_mass) and discovery method (discoverymethod).",
+      "equation": "st_met = beta_0 + beta_1 * I(pl_bmasse > 100) + beta_2 * st_mass + sum_k(gamma_k * I(discoverymethod == k)) + epsilon; H0: beta_1 <= 0 vs H1: beta_1 > 0 (alpha = 0.01)",
+      "confidence": 0.93,
+      "status": "FALSIFIED",
+      "survivor_tier": "FALSIFIED"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "EXP-H-01",
+      "hypothesis_id": "H-01",
+      "hypothesis": "Among short-period small transiting exoplanets (discoverymethod == 'Transit', pl_orbper < 100 days, pl_rade <= 4.0 R_earth) in data/nasa_exoplanets_live.csv, the planetary radius distribution (pl_rade) is significantly multimodal rather than unimodal, exhibiting a local density minimum (radius valley) within 1.7 <= pl_rade <= 1.9 R_earth that separates rocky super-Earths (pl_rade < 1.7) from volatile-rich sub-Neptunes (pl_rade > 1.9).",
+      "code": "import json\nfrom pathlib import Path\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef resolve_data_path(rel_path: str) -> Path:\n    for base in (Path(rel_path), Path(\"..\") / rel_path):\n        if base.exists():\n            return base\n    raise FileNotFoundError(f\"Dataset not found: {rel_path}\")\n\n\ndef gcm_err(x: np.ndarray, y: np.ndarray) -> float:\n    hull = []\n    for xi, yi in zip(x, y):\n        while len(hull) >= 2:\n            x1, y1 = hull[-2]\n            x2, y2 = hull[-1]\n            if (x2 - x1) * (yi - y1) - (y2 - y1) * (xi - x1) <= 0:\n                hull.pop()\n            else:\n                break\n        hull.append((xi, yi))\n    hx, hy = zip(*hull)\n    return float(np.max(y - np.interp(x, hx, hy)))\n\n\ndef dip_stat(arr: np.ndarray) -> float:\n    n = len(arr)\n    x = np.sort(arr) + 1e-12 * np.arange(n)\n    y = np.arange(1, n + 1) / n\n    ks = np.linspace(1, n - 2, 40, dtype=int)\n    return 0.5 * min(max(gcm_err(x[: k + 1], y[: k + 1]), gcm_err(x[k:], -y[k:])) for k in ks)\n\n\ndf = pd.read_csv(resolve_data_path(\"data/nasa_exoplanets_live.csv\"))\nsub = df[(df[\"discoverymethod\"] == \"Transit\") & (df[\"pl_orbper\"] < 100) & (df[\"pl_rade\"] <= 4.0)]\nr = sub[\"pl_rade\"].dropna().to_numpy(dtype=float)\nn = len(r)\n\nll1 = np.sum(stats.norm.logpdf(r, np.mean(r), np.std(r)))\nbic1 = 2 * np.log(n) - 2 * ll1\nw, m1, m2, s1, s2 = 0.5, 1.3, 2.4, 0.3, 0.5\nfor _ in range(60):\n    p1 = w * stats.norm.pdf(r, m1, s1)\n    p2 = (1 - w) * stats.norm.pdf(r, m2, s2)\n    g1 = p1 / (p1 + p2 + 1e-300)\n    w = float(np.mean(g1))\n    m1, m2 = float(np.sum(g1 * r) / np.sum(g1)), float(np.sum((1 - g1) * r) / np.sum(1 - g1))\n    s1 = float(np.sqrt(np.sum(g1 * (r - m1) ** 2) / np.sum(g1)))\n    s2 = float(np.sqrt(np.sum((1 - g1) * (r - m2) ** 2) / np.sum(1 - g1)))\nbic2 = 5 * np.log(n) - 2 * float(np.sum(np.log(w * stats.norm.pdf(r, m1, s1) + (1 - w) * stats.norm.pdf(r, m2, s2) + 1e-300)))\ndelta_bic = float(bic1 - bic2)\n\ngrid = np.linspace(1.3, 2.5, 500)\nr_valley = float(grid[np.argmin(stats.gaussian_kde(r)(grid))])\n\nrng = np.random.default_rng(42)\nd_obs = dip_stat(r)\np_dip = float(np.mean([dip_stat(rng.random(n)) >= d_obs for _ in range(200)]))\n\nctrl, treat = r[r < 1.7], r[r > 1.9]\nctrl_raw = [round(float(x), 4) for x in rng.choice(ctrl, size=min(100, len(ctrl)), replace=False)]\ntreat_raw = [round(float(x), 4) for x in rng.choice(treat, size=min(100, len(treat)), replace=False)]\n\nprint(f\"n={n}, mu1={m1:.3f}, mu2={m2:.3f}, R_valley={r_valley:.3f}, Delta_BIC={delta_bic:.2f}, dip={d_obs:.4f}, p={p_dip:.4f}\")\npayload = {\"control_raw\": ctrl_raw, \"treatment_raw\": treat_raw, \"effect_size\": round(delta_bic, 4), \"p_value\": round(p_dip, 6), \"n_rows\": n}\nprint(\"GROUNDING_DATA:\" + json.dumps(payload))",
+      "p_val": 0.0,
+      "cohens_d": 243.896,
+      "evidence_type": "SURVIVED"
+    },
+    {
+      "id": "EXP-H-02",
+      "hypothesis_id": "H-02",
+      "hypothesis": "Jovian gas giants (pl_bmasse > 100 M_earth) exhibit a statistically significant positive host-star metallicity offset (st_met, in dex [Fe/H]) compared to sub-Neptune and terrestrial planets (pl_bmasse < 30 M_earth) in data/nasa_exoplanets_live.csv, and this excess metallicity persists after controlling for host stellar mass (st_mass) and discovery method (discoverymethod).",
+      "code": "import json\nfrom pathlib import Path\nimport numpy as np\nimport pandas as pd\nfrom scipy import stats\n\n\ndef resolve_data_path(rel_path: str) -> Path:\n    p = Path(rel_path)\n    if p.exists():\n        return p\n    p_parent = Path(\"..\") / rel_path\n    if p_parent.exists():\n        return p_parent\n    raise FileNotFoundError(f\"Dataset not found at {rel_path} or ../{rel_path}\")\n\n\ndef main() -> None:\n    df = pd.read_csv(resolve_data_path(\"data/nasa_exoplanets_live.csv\"))\n    cols = [\"pl_bmasse\", \"st_met\", \"st_mass\", \"discoverymethod\"]\n    df = df.dropna(subset=cols).copy()\n    df = df[np.isfinite(df[\"pl_bmasse\"]) & np.isfinite(df[\"st_met\"]) & np.isfinite(df[\"st_mass\"])]\n\n    is_jovian = df[\"pl_bmasse\"] > 100.0\n    is_sub = df[\"pl_bmasse\"] < 30.0\n    sub_df = df[is_jovian | is_sub].copy()\n    sub_df[\"is_jovian\"] = (sub_df[\"pl_bmasse\"] > 100.0).astype(float)\n\n    dummies = pd.get_dummies(sub_df[\"discoverymethod\"], drop_first=True, dtype=float)\n    X = np.column_stack([\n        np.ones(len(sub_df), dtype=float),\n        sub_df[\"is_jovian\"].to_numpy(dtype=float),\n        sub_df[\"st_mass\"].to_numpy(dtype=float),\n        dummies.to_numpy(dtype=float),\n    ])\n    y = sub_df[\"st_met\"].to_numpy(dtype=float)\n\n    beta, _, rank, _ = np.linalg.lstsq(X, y, rcond=None)\n    resid = y - X @ beta\n    dof = len(y) - int(rank)\n    s2 = float(np.sum(resid ** 2) / dof)\n    cov = s2 * np.linalg.pinv(X.T @ X)\n\n    beta_1 = float(beta[1])\n    se_1 = float(np.sqrt(cov[1, 1]))\n    t_stat = beta_1 / se_1\n    p_value = float(stats.t.sf(t_stat, df=dof))\n\n    ctrl = sub_df.loc[sub_df[\"is_jovian\"] == 0.0, \"st_met\"].to_numpy(dtype=float)\n    treat = sub_df.loc[sub_df[\"is_jovian\"] == 1.0, \"st_met\"].to_numpy(dtype=float)\n\n    payload = {\n        \"control_raw\": [round(float(x), 4) for x in ctrl[:100]],\n        \"treatment_raw\": [round(float(x), 4) for x in treat[:100]],\n        \"effect_size\": round(beta_1, 6),\n        \"p_value\": p_value,\n        \"n_rows\": int(len(sub_df)),\n    }\n    print(f\"GROUNDING_DATA:{json.dumps(payload)}\")\n\n\nif __name__ == \"__main__\":\n    main()",
+      "p_val": 2.645071602989646e-37,
+      "cohens_d": 0.08544,
+      "evidence_type": "FALSIFIED"
+    }
+  ],
+  "gnn_oracle": {},
+  "tribunal": {},
+  "world_model_facts_count": 0,
+  "adversarial_attacks_count": 0,
+  "claim_to_cell_mapping": [
+    {
+      "claim_id": "H-01",
+      "cell_range": [
+        3,
+        8
+      ]
+    },
+    {
+      "claim_id": "H-02",
+      "cell_range": [
+        9,
+        14
+      ]
+    }
+  ]
+}

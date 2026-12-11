@@ -175,6 +175,6 @@ class TheMorgue:
                 return
             log_file.parent.mkdir(parents=True, exist_ok=True)
             with open(log_file, "a", encoding="utf-8") as f:
-                f.write(json.dumps(record.to_dict()) + "\n")
+                f.write(json.dumps(record.to_dict(), default=lambda o: o.item() if hasattr(o, "item") else str(o)) + "\n")
         except Exception as e:
             logger.warning(f"Failed to persist morgue record to disk: {e}")

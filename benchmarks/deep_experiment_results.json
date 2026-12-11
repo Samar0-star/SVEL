@@ -1,0 +1,194 @@
+{
+  "generated_at_utc": "2026-12-11 08:23:11 UTC",
+  "mode": "pro_max_thinking_focused_research_loop",
+  "campaigns": [
+    {
+      "campaign_id": "DEEP_SUPERCONDUCT_21K",
+      "title": "UCI Superconductivity 21,263-Material Scaling & Valence Regime Audit",
+      "domain": "materials",
+      "agent_label": "Moonshot Kimi K3.1 Pro (Streaming Thinking ON)",
+      "models_used": [
+        "moonshotai/kimi-k3.1-pro",
+        "nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "llm_calls": 2,
+      "total_thinking_chars": 3410,
+      "skills_imported": [
+        "statistical-analysis",
+        "scientific-critical-thinking",
+        "hypothesis-generation"
+      ],
+      "template_used": "superconductivity_apex",
+      "cycles_completed": 2,
+      "surviving_claims": [
+        "H-01"
+      ],
+      "falsified_claims": [],
+      "notebook_path": "experiments/agent_superconduct_21k_experiment.ipynb",
+      "dossier_md": "reports/discovery_dossier_deep_superconduct_21k.md",
+      "morgue_census": {
+        "total_buried": 3,
+        "mortality_by_gate": {
+          "statistical_null": 1,
+          "reality_constraint": 2
+        }
+      },
+      "hypotheses": [
+        {
+          "id": "H-01",
+          "statement": "Identify robust thermodynamic and valence scaling laws of superconducting critical temperature Tc across all 21,263 materials in data/superconduct.zip (train.csv) and test whether high-Tc (>77 K liquid-N2 cuprate) vs low-Tc (<20 K) separation survives confounding by mean_Valence and thermal conductivity diversity.",
+          "status": "SURVIVED",
+          "kill_reason": null,
+          "effect_size": 10.565147376955174,
+          "p_value": 0.0,
+          "n_rows": 21263,
+          "falsification_verdict": "SURVIVES",
+          "robustness_score": 1.0
+        }
+      ]
+    },
+    {
+      "campaign_id": "DEEP_SKEMPI_7K",
+      "title": "SKEMPI 2.0 (7,085 Mutations) Thermodynamic & Kinetic Identity Audit",
+      "domain": "biology",
+      "agent_label": "Google Gemini Thinking (4096-budget)",
+      "models_used": [
+        "gemini-3-flash-preview"
+      ],
+      "skills_imported": [
+        "statistical-analysis",
+        "exploratory-data-analysis",
+        "hypothesis-generation"
+      ],
+      "template_used": "biophysical_mutational_binding",
+      "surviving_claims": [
+        "H-01"
+      ],
+      "falsified_claims": [],
+      "notebook_path": "experiments/agent_skempi_7k_kinetics_experiment.ipynb",
+      "dossier_md": "reports/discovery_dossier_deep_skempi_7k.md",
+      "hypotheses": [
+        {
+          "id": "H-01",
+          "statement": "Audit whether interface hotspots (`iMutation_Location(s)` starting with `COR` or `RIM`) and multi-point vs single-point mutations produce robustly higher experimental destabilization ddG = R*T*ln(Affinity_mut_parsed / Affinity_wt_parsed) across all 7,085 rows in data/skempi_v2.csv, and verify thermodynamic-kinetic identity Kd vs koff/kon on valid rows.",
+          "equation": "y = beta_0 + beta_1 * x + epsilon",
+          "confidence": 0.85,
+          "status": "SURVIVED",
+          "survivor_tier": "STRUCTURAL"
+        }
+      ]
+    },
+    {
+      "campaign_id": "DEEP_STARR_DMS_4K",
+      "title": "Starr 2020 (4,221 RBD Mutants) + PDB 6M0J Structural Confounder Audit",
+      "domain": "biology",
+      "agent_label": "Moonshot Kimi K3.1 Pro (Streaming Thinking ON)",
+      "models_used": [
+        "moonshotai/kimi-k3.1-pro"
+      ],
+      "llm_calls": 2,
+      "total_thinking_chars": 2989,
+      "skills_imported": [
+        "statistical-analysis",
+        "scientific-critical-thinking",
+        "hypothesis-generation"
+      ],
+      "template_used": "regression_analysis",
+      "cycles_completed": 2,
+      "surviving_claims": [],
+      "falsified_claims": [
+        "H-01",
+        "H-02"
+      ],
+      "notebook_path": "experiments/agent_starr_dms_epistasis_experiment.ipynb",
+      "dossier_md": "reports/discovery_dossier_deep_starr_dms_4k.md",
+      "morgue_census": {
+        "total_buried": 3,
+        "mortality_by_gate": {
+          "reality_constraint": 2,
+          "statistical_null": 1
+        }
+      },
+      "hypotheses": [
+        {
+          "id": "H-01",
+          "statement": "Mutations at direct RBD\u2013ACE2 contact residues (minimum heavy-atom distance <=4.5 \u00c5 between chain E and chain A) have lower bind_avg than mutations at buried, non-contact core residues, after mapping structure residue numbers to site_RBD across all 4,221 variants.",
+          "status": "KILLED_AT_GATE",
+          "kill_reason": "DerivationGate \u2014 REJECTED (fail-closed): Quantitative claim lacks physical units, uncertainty bounds, or derivation verifier.",
+          "effect_size": null,
+          "p_value": null,
+          "n_rows": null,
+          "falsification_verdict": null,
+          "robustness_score": null
+        },
+        {
+          "id": "H-02",
+          "statement": "Expression confounding masks contact-mediated binding loss: contact-residue variants retain relatively high expr_avg, so adjusting for expr_avg strengthens the negative association between contact status and bind_avg.",
+          "status": "CODE_BLOCKED",
+          "kill_reason": "AST Safety Cage blocked execution: Forbidden call: 'open()' (line 15)",
+          "effect_size": null,
+          "p_value": null,
+          "n_rows": null,
+          "falsification_verdict": null,
+          "robustness_score": null
+        }
+      ]
+    },
+    {
+      "campaign_id": "DEEP_TOKAMAK_MHD",
+      "title": "Tokamak Fusion MHD Stability & Disruption Boundary Falsification",
+      "domain": "physics",
+      "agent_label": "Moonshot Kimi K3.1 Pro (Thinking ON)",
+      "models_used": [
+        "moonshotai/kimi-k3.1-pro",
+        "nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "llm_calls": 4,
+      "total_thinking_chars": 12045,
+      "skills_imported": [
+        "tokamak-pedestal-physics",
+        "mhd-modeling",
+        "statistical-analysis"
+      ],
+      "template_used": "plasma_fusion_simulation",
+      "cycles_completed": 2,
+      "surviving_claims": [],
+      "falsified_claims": [
+        "H-01",
+        "H-02"
+      ],
+      "notebook_path": "experiments/agent_tokamak_mhd_disruption_experiment.ipynb",
+      "dossier_md": "reports/discovery_dossier_deep_tokamak_mhd.md",
+      "morgue_census": {
+        "total_buried": 2,
+        "mortality_by_gate": {
+          "statistical_null": 2
+        }
+      },
+      "hypotheses": [
+        {
+          "id": "H-01",
+          "statement": "Lower q_safety_factor and higher beta_normalized independently increase disruption probability. In a logistic regression predicting disruption_event, the q coefficient will be negative and the beta coefficient positive, with likelihood-ratio p < 0.05 and bootstrap 95% confidence intervals excluding zero; both effects will retain their signs and outperform an intercept-only model under small adversarial covariate perturbations.",
+          "status": "FALSIFIED",
+          "kill_reason": "Traceback (most recent call last):\n  File \"/var/folders/_0/g753n42n5bxb_mt2mtnnz4vw0000gn/T/svel_sandbox_m4l05ukh/experiment.py\", line 24, in <module>\n    raise ValueError(\"Each group must contain 25-120 valid observations\")\nValueError: Each group must contain 25-120 valid observations",
+          "effect_size": null,
+          "p_value": null,
+          "n_rows": null,
+          "falsification_verdict": null,
+          "robustness_score": null
+        },
+        {
+          "id": "H-02",
+          "statement": "Low q_safety_factor amplifies the disruption risk associated with elevated beta_normalized. Adding their interaction will significantly improve fit over the additive logistic model, with a negative interaction coefficient supported by a bootstrap 95% confidence interval below zero and a reproducible improvement in out-of-bootstrap discrimination after adversarial perturbation.",
+          "status": "FALSIFIED",
+          "kill_reason": "Popperian Falsification Verdict: DESTROYED",
+          "effect_size": 4.076399,
+          "p_value": 0.743343,
+          "n_rows": 104,
+          "falsification_verdict": "DESTROYED",
+          "robustness_score": 0.255
+        }
+      ]
+    }
+  ]
+}

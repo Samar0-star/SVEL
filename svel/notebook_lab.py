@@ -10,6 +10,7 @@ Lets autonomous agents and external developer/science scripts:
 
 from __future__ import annotations
 
+import ast
 import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -341,14 +342,22 @@ def import_experiment_template(
 
 
 def parse_grounding_data(stdout: str) -> Dict[str, Any]:
-    """Extract the last `GROUNDING_DATA:{...}` JSON object emitted by an experiment cell."""
+    """Extract the last `GROUNDING_DATA:{...}` JSON or Python dict emitted by an experiment cell."""
     last_payload: Dict[str, Any] = {}
     for match in _GROUNDING_RE.finditer(stdout or ""):
+        raw = match.group(1)
         try:
-            parsed = json.loads(match.group(1))
+            parsed = json.loads(raw)
             if isinstance(parsed, dict):
                 last_payload = parsed
+                continue
         except json.JSONDecodeError:
+            pass
+        try:
+            parsed = ast.literal_eval(raw)
+            if isinstance(parsed, dict):
+                last_payload = parsed
+        except (ValueError, SyntaxError):
             continue
     return last_payload
 
@@ -368,11 +377,13 @@ class NotebookExperimentBuilder:
         domain: str = "general",
         mission_id: Optional[str] = None,
         timeout_seconds: int = 20,
+        data_dir: Optional[str] = None,
     ):
         self.title = title
         self.domain = domain
         self.mission_id = mission_id or f"svel_nb_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
-        self.cage = CleanroomExecutionCage(timeout_seconds=timeout_seconds)
+        self.data_dir = data_dir
+        self.cage = CleanroomExecutionCage(timeout_seconds=timeout_seconds, data_dir=data_dir)
         self.imported_skills: List[SkillBundle] = []
         self.imported_template: Optional[TemplateBundle] = None
         self.execution_records: List[Dict[str, Any]] = []
@@ -575,7 +586,7 @@ class NotebookExperimentBuilder:
         audit_code = (
             "# Reproducible Falsification Verdict Snapshot\n"
             "import json\n"
-            f"FALSIFICATION_REPORT = {json.dumps(summary_payload, indent=2)}\n"
+            f"FALSIFICATION_REPORT = json.loads({json.dumps(json.dumps(summary_payload))})\n"
             "print('FALSIFICATION_VERDICT:', FALSIFICATION_REPORT['verdict'])\n"
             "print(json.dumps(FALSIFICATION_REPORT))"
         )

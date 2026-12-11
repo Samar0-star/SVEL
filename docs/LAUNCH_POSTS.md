@@ -4,12 +4,15 @@ Everything below is copy-paste ready and strictly grounded in [`benchmarks/score
 
 ---
 
-## 1. Publishing Checklist (Exact Order)
+## 1. Zero-Barrier Publishing Checklist (No Peer-Review Gatekeeping)
 
-1. Verify GitHub README & [`docs/SCOREBOARD_WRITEUP.md`](SCOREBOARD_WRITEUP.md) render cleanly at `https://github.com/Samar0-star/SVEL`.
-2. **Post on LessWrong first** (so HN & X can link to either your GitHub repo or LessWrong essay). Attach `docs/assets/hallucination_scoreboard.png` at the top and `docs/assets/system_architecture.png` under Architecture.
-3. **Post Show HN** with URL pointing directly to `https://github.com/Samar0-star/SVEL` and paste the **Maker Starter Comment** right after submitting.
-4. **Post the X Thread** right after Show HN goes live, attaching `docs/assets/hallucination_scoreboard.png` on Tweet 1 and `docs/assets/system_architecture.png` on Tweet 5.
+Publish the **72-Claim Hallucination Scoreboard** ([`SCOREBOARD_WRITEUP.md`](SCOREBOARD_WRITEUP.md)) and the **6,476-Planet NASA + Large-Dataset Executed Notebooks** ([`DEEP_AGENT_REDISCOVERY.md`](DEEP_AGENT_REDISCOVERY.md)) directly across open platforms with **zero editorial or peer-review bottlenecks**:
+
+1. **GitHub + Zenodo DOI (`zenodo.org`) — Instant Academic DOI:** Link your `Samar0-star/SVEL` GitHub account on Zenodo and create a GitHub Release (`v1.0.0`). Zenodo mints a permanent citable **DOI** (`10.5281/zenodo...`) automatically with zero peer review.
+2. **OSF Preprints (`osf.io`) / Hugging Face Datasets (`huggingface.co/datasets`):** Host [`SCOREBOARD_WRITEUP.md`](SCOREBOARD_WRITEUP.md), [`DEEP_AGENT_REDISCOVERY.md`](DEEP_AGENT_REDISCOVERY.md), the `72`-claim logs, and all `9` `.ipynb` notebooks permanently as an open scientific benchmark artifact.
+3. **LessWrong (`lesswrong.com`):** Post first (copy-paste [`SCOREBOARD_WRITEUP.md`](SCOREBOARD_WRITEUP.md) + upload both PNGs inline and link [`DEEP_AGENT_REDISCOVERY.md`](DEEP_AGENT_REDISCOVERY.md)).
+4. **Show HN (`news.ycombinator.com`):** Submit `https://github.com/Samar0-star/SVEL` with the 79-char title below and paste the **Maker Starter Comment** immediately.
+5. **X (Twitter) Thread:** Post the 6-post thread right after Show HN goes live, attaching `docs/assets/hallucination_scoreboard.png` on Post 1 and `docs/assets/system_architecture.png` on Post 5.
 
 ---
 

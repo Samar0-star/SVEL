@@ -1,0 +1,46 @@
+{
+  "campaign_id": "DEEP_NASA_EXOPLANETS_6K",
+  "title": "NASA Exoplanet Archive (6,476 Planets) Blind Scaling & Demographic Rediscovery",
+  "dataset_url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,discoverymethod,disc_year,pl_orbper,pl_orbsmax,pl_rade,pl_bmasse,pl_orbeccen,pl_eqt,pl_insol,st_teff,st_rad,st_mass,st_met,st_logg,sy_dist+from+pscomppars&format=csv",
+  "dataset_rows": 6476,
+  "domain": "physics",
+  "agent_label": "Moonshot Kimi K3.1 Pro (Streaming Thinking ON)",
+  "models_used": [
+    "moonshotai/kimi-k3.1-pro",
+    "nvidia/nemotron-3-ultra-550b-a55b"
+  ],
+  "llm_calls": 2,
+  "total_thinking_chars": 7751,
+  "skills_imported": [
+    "statistical-analysis",
+    "exploratory-data-analysis",
+    "scientific-critical-thinking"
+  ],
+  "template_used": "astrophysics_spectral",
+  "cycles_completed": 2,
+  "surviving_claims": [],
+  "falsified_claims": [
+    "H-01"
+  ],
+  "notebook_path": "experiments/agent_nasa_exoplanets_6k_rediscovery.ipynb",
+  "dossier_md": "reports/discovery_dossier_deep_nasa_exoplanets_6k.md",
+  "morgue_census": {
+    "total_buried": 3,
+    "mortality_by_gate": {
+      "statistical_null": 3
+    }
+  },
+  "hypotheses": [
+    {
+      "id": "H-01",
+      "statement": "Perform blind quantitative scientific rediscovery across all 6,476 confirmed exoplanets in data/nasa_exoplanets_live.csv. Propose 2 non-trivial physical/demographic hypotheses (e.g., bimodal planet radius gaps, mass-radius density transition regimes, orbital eccentricity tidal circularization boundaries, or host-star metallicity [Fe/H] effects on planet mass) \u2014 explicitly testing and controlling for observational confounders (`discoverymethod`, `sy_dist`, `st_mass`) before Popperian falsification.",
+      "status": "FALSIFIED",
+      "kill_reason": "Popperian Falsification Verdict: DESTROYED",
+      "effect_size": -0.070198,
+      "p_value": 0.587222,
+      "n_rows": 240,
+      "falsification_verdict": "DESTROYED",
+      "robustness_score": 0.326
+    }
+  ]
+}

@@ -265,13 +265,21 @@ All four findings below are reproduced directly by [`benchmarks/run_verified_aud
 
 ---
 
-## Executed Notebooks (`experiments/`)
+## Executed Notebooks (`experiments/` — `9` End-to-End Runs)
 
-All notebooks under [`experiments/`](experiments/) are executed end-to-end with stored cell outputs:
+All notebooks under [`experiments/`](experiments/) store verified cleanroom cell code & execution outputs:
 
-* [`Investigate_thermodynamic_and_electrostatic_determ_master.ipynb`](experiments/Investigate_thermodynamic_and_electrostatic_determ_master.ipynb): Dual `2AJF`/`6LZG` heavy-atom geometry, Debye-Hückel screening, SKEMPI 2.0 `TE487S` replicate reconciliation, and Welch `t` (`p = 3.298e-3`), Mann-Whitney `U` (`p = 0.0952` `2/21` floor), and permutation testing (`p = 0.0370`).
-* [`Starr_2020_DMS_Epistasis_and_Confound_Audit.ipynb`](experiments/Starr_2020_DMS_Epistasis_and_Confound_Audit.ipynb): `Starr 2020` (`N=4,221`) + `6M0J` single-mutant composition proof, 3D distance check, and `expr_avg` partial Spearman analysis.
-* [`UCI_Superconductivity_OLS_Scaling_Refutation.ipynb`](experiments/UCI_Superconductivity_OLS_Scaling_Refutation.ipynb): Debye-proxy OLS falsification across `21,263` materials.
+* **Live Autonomous Agent Discovery & Falsification (`FocusedResearchLoop` + Thinking Mode — `6` Notebooks, Full Report: [`docs/DEEP_AGENT_REDISCOVERY.md`](docs/DEEP_AGENT_REDISCOVERY.md))**:
+  * [`agent_nasa_exoplanets_fulton_g4h.ipynb`](experiments/agent_nasa_exoplanets_fulton_g4h.ipynb) (`6,476` live NASA Exoplanets via `Gemini 4 Hydrogen`): Independently rediscovered the **Fulton Radius Valley** ($\mu_1=1.304\, R_\oplus$, $\mu_2=2.408\, R_\oplus$, $R_{\text{valley}}=1.901\, R_\oplus$, $\Delta\text{BIC}=243.90$, **`SURVIVES` `17/18` (`1.00`)**) while destroying an under-powered metallicity offset (**`DESTROYED` `0.529`**).
+  * [`agent_nasa_exoplanets_6k_rediscovery.ipynb`](experiments/agent_nasa_exoplanets_6k_rediscovery.ipynb) (`6,476` NASA Exoplanets via `Kimi K3.1 Pro` + `Nemotron 3 Ultra`, `7,751` think chars): Falsified a zero-inflated eccentricity demographic claim (**`DESTROYED` `0.326`**).
+  * [`agent_superconduct_21k_experiment.ipynb`](experiments/agent_superconduct_21k_experiment.ipynb) (`21,263` Superconductors via `Kimi K3.1 Pro` + `Nemotron 3 Ultra`): Validated $T_c > 77\text{ K}$ vs $< 20\text{ K}$ separation (`effect_size = 10.565`, $p = 0.0$, **`SURVIVES` `17/18` (`1.00`)**).
+  * [`agent_skempi_7k_kinetics_experiment.ipynb`](experiments/agent_skempi_7k_kinetics_experiment.ipynb) (`6,798` valid SKEMPI 2.0 rows): Confirmed hotspot $\Delta\Delta G$ destabilization (`effect_size = 0.6389`, $p = 5.32 \times 10^{-64}$, **`SURVIVES` `16/18` (`1.00`)**).
+  * [`agent_tokamak_mhd_disruption_experiment.ipynb`](experiments/agent_tokamak_mhd_disruption_experiment.ipynb) (`104` Tokamak MHD trajectories, `12,045` think chars): Falsified multiplicative `q_safety_factor * beta_normalized` interaction (**`DESTROYED` `0.255`**).
+  * [`agent_starr_dms_epistasis_experiment.ipynb`](experiments/agent_starr_dms_epistasis_experiment.ipynb) (`4,221` Starr 2020 variants): Demonstrates pre-execution `DerivationGate` kill + `ASTSecurityInspector` cage block (`open()`).
+* **Baseline Empirical Audits (`3` Notebooks)**:
+  * [`Investigate_thermodynamic_and_electrostatic_determ_master.ipynb`](experiments/Investigate_thermodynamic_and_electrostatic_determ_master.ipynb): Dual `2AJF`/`6LZG` heavy-atom geometry, Debye-Hückel screening, SKEMPI 2.0 `TE487S` replicate reconciliation, and Welch `t` (`p = 3.298e-3`), Mann-Whitney `U` (`p = 0.0952` `2/21` floor), and permutation testing (`p = 0.0370`).
+  * [`Starr_2020_DMS_Epistasis_and_Confound_Audit.ipynb`](experiments/Starr_2020_DMS_Epistasis_and_Confound_Audit.ipynb): `Starr 2020` (`N=4,221`) + `6M0J` single-mutant composition proof, 3D distance check, and `expr_avg` partial Spearman analysis.
+  * [`UCI_Superconductivity_OLS_Scaling_Refutation.ipynb`](experiments/UCI_Superconductivity_OLS_Scaling_Refutation.ipynb): Debye-proxy OLS falsification across `21,263` materials.
 
 ---
 
@@ -293,9 +301,13 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 │   └── onboarding.py                  # Masked BYOK wizard, Smart Tiered Model routing, .env persistence
 ├── benchmarks/
 │   ├── run_hallucination_scoreboard.py  # 72-claim live frontier hallucination & focused-loop runner
+│   ├── run_deep_experiments.py          # Pro-Max thinking runner across 4 large scientific datasets
+│   ├── run_nasa_rediscovery.py          # Live NASA Exoplanet Archive (6,476 planets) rediscovery
 │   ├── generate_readme_charts.py        # Publication-grade README chart generator
 │   ├── scoreboard_results.json          # Verified scoreboard summary + claim records
 │   ├── scoreboard_logs.jsonl            # Exact per-claim audit log (all 72 attempts)
+│   ├── nasa_g4h_rediscovery_results.json # Gemini 4 Hydrogen NASA 6,476-planet results
+│   ├── deep_experiment_results.json     # Multi-dataset FocusedResearchLoop output summary
 │   ├── run_verified_audits.py           # Reproducible 4-dataset audit pipeline
 │   └── verified_audit_results.json      # Canonical audit output metrics
 ├── tests/

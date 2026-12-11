@@ -1,0 +1,58 @@
+{
+  "campaign_id": "DEEP_NASA_FULTON_G4H",
+  "title": "NASA Exoplanet Archive (6,476 Planets) Gemini 4 Hydrogen Deep Rediscovery",
+  "dataset_url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+pl_name,discoverymethod,disc_year,pl_orbper,pl_orbsmax,pl_rade,pl_bmasse,pl_orbeccen,pl_eqt,pl_insol,st_teff,st_rad,st_mass,st_met,st_logg,sy_dist+from+pscomppars&format=csv",
+  "dataset_rows": 6476,
+  "domain": "physics",
+  "agent_label": "Google Gemini 4 Hydrogen (4096-thinking)",
+  "models_used": [
+    "gemini-4-hydrogen"
+  ],
+  "llm_calls": 3,
+  "total_thinking_chars": 0,
+  "skills_imported": [
+    "statistical-analysis",
+    "exploratory-data-analysis",
+    "scientific-critical-thinking"
+  ],
+  "template_used": "astrophysics_spectral",
+  "cycles_completed": 2,
+  "surviving_claims": [
+    "H-01"
+  ],
+  "falsified_claims": [
+    "H-02"
+  ],
+  "notebook_path": "experiments/agent_nasa_exoplanets_fulton_g4h.ipynb",
+  "dossier_md": "reports/discovery_dossier_deep_nasa_fulton_g4h.md",
+  "morgue_census": {
+    "total_buried": 1,
+    "mortality_by_gate": {
+      "statistical_null": 1
+    }
+  },
+  "hypotheses": [
+    {
+      "id": "H-01",
+      "statement": "Among short-period small transiting exoplanets (discoverymethod == 'Transit', pl_orbper < 100 days, pl_rade <= 4.0 R_earth) in data/nasa_exoplanets_live.csv, the planetary radius distribution (pl_rade) is significantly multimodal rather than unimodal, exhibiting a local density minimum (radius valley) within 1.7 <= pl_rade <= 1.9 R_earth that separates rocky super-Earths (pl_rade < 1.7) from volatile-rich sub-Neptunes (pl_rade > 1.9).",
+      "status": "SURVIVED",
+      "kill_reason": null,
+      "effect_size": 243.896,
+      "p_value": 0.0,
+      "n_rows": 3465,
+      "falsification_verdict": "SURVIVES",
+      "robustness_score": 1.0
+    },
+    {
+      "id": "H-02",
+      "statement": "Jovian gas giants (pl_bmasse > 100 M_earth) exhibit a statistically significant positive host-star metallicity offset (st_met, in dex [Fe/H]) compared to sub-Neptune and terrestrial planets (pl_bmasse < 30 M_earth) in data/nasa_exoplanets_live.csv, and this excess metallicity persists after controlling for host stellar mass (st_mass) and discovery method (discoverymethod).",
+      "status": "FALSIFIED",
+      "kill_reason": "Popperian Falsification Verdict: DESTROYED",
+      "effect_size": 0.08544,
+      "p_value": 2.645071602989646e-37,
+      "n_rows": 5396,
+      "falsification_verdict": "DESTROYED",
+      "robustness_score": 0.529
+    }
+  ]
+}

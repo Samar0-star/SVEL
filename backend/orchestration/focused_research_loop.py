@@ -123,15 +123,29 @@ def _extract_json_payload(raw_text: str) -> Any:
 
 
 def _extract_python_block(raw_text: str) -> str:
-    """Extract runnable Python code from an LLM response (or return stripped raw code)."""
+    """Extract runnable Python code from markdown fences (including unclosed trailing fences) or JSON fields."""
     cleaned = re.sub(r"<think>.*?</think>", "", raw_text or "", flags=re.DOTALL).strip()
     py_match = re.search(r"```python\s*([\s\S]*?)```", cleaned, flags=re.IGNORECASE)
-    if py_match:
-        return py_match.group(1).strip()
-    generic = re.search(r"```\s*([\s\S]*?)```", cleaned)
-    if generic:
-        return generic.group(1).strip()
-    return cleaned
+    candidate = py_match.group(1).strip() if py_match else ""
+    if not candidate:
+        generic = re.search(r"```\s*([\s\S]*?)```", cleaned)
+        if generic:
+            candidate = generic.group(1).strip()
+        else:
+            candidate = re.sub(r"^```(?:python)?\s*\n?", "", cleaned, flags=re.IGNORECASE)
+            candidate = re.sub(r"\n?```\s*$", "", candidate).strip()
+
+    if candidate.startswith("{") and candidate.endswith("}"):
+        try:
+            obj = json.loads(candidate)
+            if isinstance(obj, dict):
+                for key in ("code", "python_code", "script", "source_code", "executable_code", "python"):
+                    val = obj.get(key)
+                    if isinstance(val, str) and len(val.strip()) > 20:
+                        return val.strip()
+        except json.JSONDecodeError:
+            pass
+    return candidate
 
 
 class FocusedResearchLoop:
@@ -156,6 +170,10 @@ class FocusedResearchLoop:
         mission_id: Optional[str] = None,
         llm_fn: Optional[LLMCallable] = None,
         initial_hypotheses: Optional[List[str]] = None,
+        data_dir: Optional[Union[str, Path]] = None,
+        data_context: str = "",
+        timeout_seconds: int = 45,
+        notebook_output_path: Optional[Union[str, Path]] = None,
         on_progress: Optional[Callable[[Dict[str, Any]], None]] = None,
     ):
         self.research_question = research_question.strip()
@@ -172,6 +190,12 @@ class FocusedResearchLoop:
         self.mission_id = mission_id or f"svel_loop_{uuid.uuid4().hex[:8]}"
         self.llm_fn = llm_fn
         self.initial_hypotheses = [h.strip() for h in (initial_hypotheses or []) if h and h.strip()]
+        default_data_dir = Path("data")
+        resolved_data = data_dir if data_dir is not None else (default_data_dir if default_data_dir.is_dir() else None)
+        self.data_dir = str(resolved_data) if resolved_data else None
+        self.data_context = data_context.strip()
+        self.timeout_seconds = max(10, int(timeout_seconds))
+        self.notebook_output_path = Path(notebook_output_path) if notebook_output_path else None
         self.on_progress = on_progress
 
         self.skills: List[SkillBundle] = []
@@ -254,6 +278,8 @@ class FocusedResearchLoop:
             title=self.research_question,
             domain=self.domain,
             mission_id=self.mission_id,
+            timeout_seconds=self.timeout_seconds,
+            data_dir=self.data_dir,
         )
         self.notebook.add_skills_and_template_cells(skills=self.skills, template=self.template, execute_setup=True)
         skill_list = ", ".join(s.name for s in self.skills) or "none"
@@ -273,15 +299,22 @@ class FocusedResearchLoop:
         else:
             skill_ctx = "\n\n".join(s.to_prompt_context(max_chars=700, max_examples=1) for s in self.skills)
             tmpl_ctx = self.template.to_prompt_context() if self.template else ""
+            data_block = f"\n\nAvailable Physical Datasets:\n{self.data_context}" if self.data_context else ""
             prompt = (
                 "You are a Ph.D. computational scientist inside SVEL.\n"
-                f"Research Objective: {self.research_question}\nDomain: {self.domain}\n\n"
+                f"Research Objective: {self.research_question}\nDomain: {self.domain}{data_block}\n\n"
                 f"{tmpl_ctx}\n\n{skill_ctx}\n\n"
                 f"Propose up to {self.max_hypotheses} testable, falsifiable scientific hypotheses. "
+                "Include concrete testable relationships using actual dataset columns when datasets are provided. "
                 "Output STRICT JSON array of objects with keys: statement, equation, confidence."
             )
             raw = await self._call_llm(prompt, temperature=0.35)
             parsed = _extract_json_payload(raw)
+            if isinstance(parsed, dict):
+                for key in ("hypotheses", "claims", "items", "results"):
+                    if isinstance(parsed.get(key), list):
+                        parsed = parsed[key]
+                        break
             if isinstance(parsed, list):
                 for idx, item in enumerate(parsed[: self.max_hypotheses], 1):
                     if isinstance(item, dict) and item.get("statement"):
@@ -370,13 +403,22 @@ class FocusedResearchLoop:
 
     async def _author_experiment_code(self, hyp: LoopHypothesis, cycle: int, temp: float) -> str:
         """Ask the configured LLM agent (with imported skills & template) to write Python code, or fallback."""
-        skill_ctx = "\n\n".join(s.to_prompt_context(max_chars=800, max_examples=1) for s in self.skills)
+        skill_ctx = "\n".join(s.to_prompt_context(max_chars=400, max_examples=0) for s in self.skills)
         tmpl_ctx = self.template.to_prompt_context() if self.template else ""
+        data_block = (
+            f"\nBound Physical Datasets (accessible via relative `data/<file>` OR `../data/<file>`):\n{self.data_context}\n"
+            "Write a helper `resolve_data_path(rel_path)` checking `Path(rel_path)` and `Path('..') / rel_path` so the notebook runs anywhere.\n"
+            if self.data_context
+            else ""
+        )
         prompt = (
-            "Write a self-contained Python script using ONLY standard library, numpy, pandas, scipy, math.\n"
-            "You MUST test BOTH control vs treatment / null vs alternative and print ONE final line:\n"
-            "GROUNDING_DATA:{\"control_raw\": [...], \"treatment_raw\": [...], \"effect_size\": <float>, \"p_value\": <float>}\n"
-            f"Never call os, subprocess, sys, sockets, or read env vars.\n\n"
+            "Write a concise (<80 lines), self-contained Python script using ONLY standard library, numpy, pandas, scipy, math, zipfile, pathlib.\n"
+            "Test the FULL real dataset rows when a dataset is provided; do NOT fabricate synthetic toy numbers if a dataset file is listed.\n"
+            "CRITICAL REQUIREMENT: `control_raw` and `treatment_raw` MUST be JSON lists of 25 to 120 float observations each "
+            "(e.g. `[round(float(x), 4) for x in ctrl[:100]]`), NEVER scalar floats/means.\n"
+            "Print ONE final line starting verbatim with:\n"
+            "GROUNDING_DATA:{\"control_raw\": [...], \"treatment_raw\": [...], \"effect_size\": <float>, \"p_value\": <float>, \"n_rows\": <int>}\n"
+            f"Never call os, subprocess, sys, sockets, or read env vars.{data_block}\n\n"
             f"Hypothesis ({hyp.id}): {hyp.statement}\nEquation: {hyp.equation}\n\n"
             f"{tmpl_ctx}\n\n{skill_ctx}"
         )
@@ -386,6 +428,25 @@ class FocusedResearchLoop:
             if len(extracted) > 40:
                 return extracted
         return self._build_deterministic_template_experiment(hyp, cycle=cycle)
+
+    async def _repair_experiment_code(self, hyp: LoopHypothesis, failed_code: str, error_msg: str) -> Optional[str]:
+        """Ask the thinking LLM to fix a benign runtime error while preserving dataset/AST rules."""
+        if self.dry_run or not (self.llm_fn or error_msg):
+            return None
+        data_block = f"\nBound Datasets:\n{self.data_context}\n" if self.data_context else ""
+        repair_prompt = (
+            "Your previous Cleanroom Python script failed or lacked valid GROUNDING_DATA arrays. Fix ONLY the issue concisely (<80 lines).\n"
+            "Use ONLY standard library, numpy, pandas, scipy, math, zipfile, pathlib (no os/sys/subprocess/open env).\n"
+            "CRITICAL: `control_raw` and `treatment_raw` MUST be JSON lists of 25-120 float numbers (NEVER scalar averages!).\n"
+            "Print ONE final line: `GROUNDING_DATA:{\"control_raw\": [...], \"treatment_raw\": [...], \"effect_size\": <float>, \"p_value\": <float>, \"n_rows\": <int>}`.\n"
+            f"{data_block}\nError:\n{error_msg[:800]}\n\nFailed Script:\n```python\n{failed_code[:2500]}\n```\n"
+            "Return ONLY the corrected runnable Python script inside ```python ... ```."
+        )
+        raw = await self._call_llm(repair_prompt, temperature=0.1)
+        extracted = _extract_python_block(raw)
+        if extracted and len(extracted) > 40 and extracted != failed_code:
+            return extracted
+        return None
 
     async def _execute_cycle(self, cycle: int) -> int:
         temp = self.calculate_temperature(cycle)
@@ -408,15 +469,41 @@ class FocusedResearchLoop:
             )
             exec_res = self.notebook.add_and_run_code_cell(code, label=f"{hyp.id}_c{cycle}")
 
+            grounding = parse_grounding_data(exec_res.stdout) if exec_res.success else {}
+            ctrl_arr = grounding.get("control_raw")
+            trt_arr = grounding.get("treatment_raw")
+            needs_grounding = exec_res.success and (
+                not isinstance(ctrl_arr, list)
+                or len(ctrl_arr) < 10
+                or not isinstance(trt_arr, list)
+                or len(trt_arr) < 10
+            )
+            if (not exec_res.success and "AST Safety Cage" not in (exec_res.error or "")) or (needs_grounding and not self.dry_run):
+                err_ctx = (
+                    exec_res.error or exec_res.stderr
+                    if not exec_res.success
+                    else f"Script exited cleanly but failed to print GROUNDING_DATA with >=10 control_raw & >=10 treatment_raw floats. stdout tail: {exec_res.stdout[-300:]}"
+                )
+                repaired = await self._repair_experiment_code(hyp, code, err_ctx)
+                if repaired:
+                    self._emit("EXPERIMENT_REPAIR", f"{hyp.id} runtime/grounding issue repaired; re-running in Cleanroom Cage.")
+                    self.notebook.add_markdown(
+                        f"### Cleanroom Self-Healing Reflection (`{hyp.id}`, Cycle {cycle})\n"
+                        "Patched execution/output schema feedback and re-executed cleanly."
+                    )
+                    code = repaired
+                    hyp.experiment_code = code
+                    exec_res = self.notebook.add_and_run_code_cell(code, label=f"{hyp.id}_c{cycle}_repaired")
+                    grounding = parse_grounding_data(exec_res.stdout) if exec_res.success else {}
+
             if not exec_res.success:
                 hyp.status = "CODE_BLOCKED" if "AST Safety Cage" in (exec_res.error or "") else "FALSIFIED"
                 hyp.kill_reason = exec_res.error or "Cleanroom execution failed"
                 self.morgue.bury(hyp.id, hyp.statement, self.domain, KillGate.STATISTICAL_NULL, hyp.kill_reason)
-                self._emit("EXPERIMENT_FAILED", f"{hyp.id} failed/blocked in Cleanroom Cage: {hyp.kill_reason[:120]}")
+                self._emit("EXPERIMENT_FAILED", f"{hyp.id} failed/blocked in Cleanroom Cage: {hyp.kill_reason[:160]}")
                 processed += 1
                 continue
 
-            grounding = parse_grounding_data(exec_res.stdout)
             hyp.grounding_data = grounding
             passed_falsify, falsify_report = await self.notebook.add_and_run_falsification_cell(
                 hypothesis_statement=hyp.statement,
@@ -427,7 +514,12 @@ class FocusedResearchLoop:
             )
             hyp.falsification = falsify_report
 
-            if not passed_falsify:
+            if falsify_report.get("status") == "skipped":
+                hyp.status = "FALSIFIED"
+                hyp.kill_reason = "No empirical control/treatment arrays printed in GROUNDING_DATA (fail-closed)"
+                self.morgue.bury(hyp.id, hyp.statement, self.domain, KillGate.STATISTICAL_NULL, hyp.kill_reason)
+                self._emit("NO_EMPIRICAL_DATA", f"{hyp.id} rejected fail-closed: {hyp.kill_reason}")
+            elif not passed_falsify:
                 hyp.status = "FALSIFIED"
                 hyp.kill_reason = f"Popperian Falsification Verdict: {falsify_report.get('verdict', 'DESTROYED')}"
                 self.morgue.bury(
@@ -479,7 +571,8 @@ class FocusedResearchLoop:
             metadata={"tags": ["summary"]},
         )
 
-        nb_path = self.notebook.save(self.output_dir / "notebooks" / f"{self.mission_id}.ipynb")
+        target_nb = self.notebook_output_path or (self.output_dir / "notebooks" / f"{self.mission_id}.ipynb")
+        nb_path = self.notebook.save(target_nb)
 
         dossier_hyps = [
             {

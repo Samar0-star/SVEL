@@ -20,6 +20,14 @@ def test_top_level_svel_lazy_exports():
     assert callable(svel.list_available_templates)
 
 
+def test_extract_python_block_unwraps_json_wrapped_code():
+    from backend.orchestration.focused_research_loop import _extract_python_block
+
+    wrapped = '<think>plan</think>\n{"code": "import math\\nprint(math.pi)"}'
+    extracted = _extract_python_block(wrapped)
+    assert extracted == "import math\nprint(math.pi)"
+
+
 def test_domain_skill_and_template_importers_return_domain_matched_assets():
     from svel import (
         import_domain_skills,
@@ -92,6 +100,10 @@ print("GROUNDING_DATA:" + json.dumps({
     assert isinstance(passed, bool)
     assert passed is True
     assert "verdict" in falsify_report
+    verdict_cells = [c for c in nb.cells if c.get("metadata", {}).get("label") == "falsification_verdict"]
+    assert verdict_cells and verdict_cells[0]["metadata"].get("cleanroom_passed") is True
+    from svel.notebook_lab import parse_grounding_data
+    assert parse_grounding_data("GROUNDING_DATA:{'control_raw': [1, 2], 'effect_size': 0.5}")["effect_size"] == 0.5
 
     unsafe_res = nb.add_and_run_code_cell("import os\nos.system('echo pwned')\n", label="unsafe_escape")
     assert not unsafe_res.success
