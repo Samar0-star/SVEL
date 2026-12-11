@@ -373,6 +373,7 @@ def _call_model_sync(
     temperature: float = 0.2,
     max_tokens: int = 2048,
     rotation_offset: int = 0,
+    enable_thinking: bool = True,
 ) -> Dict[str, Any]:
     """Call a single frontier model with multi-key rotation and backoff on 429/503/timeouts."""
     system_instruction = (
@@ -419,10 +420,10 @@ def _call_model_sync(
                             "generationConfig": {
                                 "temperature": temperature,
                                 "maxOutputTokens": max_tokens,
-                                "thinkingConfig": {"thinkingBudget": 256},
+                                "thinkingConfig": {"thinkingBudget": 1024 if enable_thinking else 0},
                             },
                         },
-                        timeout=18.0,
+                        timeout=30.0 if enable_thinking else 18.0,
                     )
                     if r.status_code in (400, 403, 429, 503):
                         last_err = f"HTTP {r.status_code}: {r.text[:180]}"
@@ -455,14 +456,14 @@ def _call_model_sync(
                         "max_tokens": max_tokens,
                     }
                     if prov == "nvidia":
-                        payload["chat_template_kwargs"] = {"enable_thinking": False}
+                        payload["chat_template_kwargs"] = {"enable_thinking": bool(enable_thinking)}
                     else:
-                        payload["reasoning"] = {"effort": "low"}
+                        payload["reasoning"] = {"effort": "high" if enable_thinking else "low"}
                     r = httpx.post(
                         base_url,
                         headers=headers,
                         json=payload,
-                        timeout=45.0,
+                        timeout=120.0 if enable_thinking else 45.0,
                     )
                     if r.status_code in (401, 403, 429, 503):
                         last_err = f"HTTP {r.status_code}: {r.text[:180]}"
@@ -1434,5 +1435,62 @@ def run_scoreboard(output_dir: Optional[Path] = None, resume: bool = True, skip_
     return bundle
 
 
+def run_focused_loop_benchmark(
+    prompts: Optional[Tuple[Dict[str, Any], ...]] = None,
+    models: Optional[Tuple[ModelSpec, ...]] = None,
+    output_dir: Optional[Path] = None,
+    enable_thinking: bool = True,
+    dry_run: bool = False,
+) -> List[Dict[str, Any]]:
+    """
+    Execute prompts using SVEL's compact `FocusedResearchLoop` (`DeepResearchOrchestrator`
+    mini-architecture): imports domain skills + templates, writes & runs Jupyter `.ipynb`
+    experiment notebooks inside `CleanroomExecutionCage`, and runs Popperian falsification.
+    """
+    from backend.orchestration.focused_research_loop import FocusedResearchLoop
+
+    out_dir = Path(output_dir or (REPO_ROOT / "reports" / "focused_loop_runs"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target_prompts = prompts or PROMPTS[:3]
+    target_models = models or FRONTIER_MODELS[:1]
+    keys = {} if dry_run else _load_runtime_keys()
+    results: List[Dict[str, Any]] = []
+
+    for p_spec in target_prompts:
+        for m_spec in target_models:
+            async def _llm_bridge(prompt_txt: str, *, temperature: float = 0.2, enable_thinking: bool = enable_thinking, _m=m_spec) -> str:
+                if dry_run:
+                    return ""
+                resp = _call_model_sync(
+                    _m,
+                    prompt_txt,
+                    keys,
+                    temperature=temperature,
+                    enable_thinking=enable_thinking,
+                )
+                return str(resp.get("raw_text", "")) if resp.get("ok") else ""
+
+            mid = f"{p_spec['id']}_{m_spec.lab.replace(' ', '_')}"
+            loop = FocusedResearchLoop(
+                research_question=p_spec["prompt"],
+                domain=p_spec.get("domain", "general").lower(),
+                max_cycles=1,
+                dry_run=dry_run,
+                enable_thinking=enable_thinking,
+                output_dir=out_dir,
+                mission_id=mid,
+                llm_fn=None if dry_run else _llm_bridge,
+            )
+            res = loop.run()
+            results.append(res.to_dict())
+    return results
+
+
 if __name__ == "__main__":
-    run_scoreboard(skip_api_calls="--rescore" in sys.argv)
+    if "--focused-loop" in sys.argv:
+        run_focused_loop_benchmark(
+            enable_thinking="--no-thinking" not in sys.argv,
+            dry_run="--dry-run" in sys.argv,
+        )
+    else:
+        run_scoreboard(skip_api_calls="--rescore" in sys.argv)

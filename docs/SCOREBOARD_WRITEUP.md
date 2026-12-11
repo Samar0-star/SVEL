@@ -91,7 +91,7 @@ Every single raw claim, model ID used (`model_used`), latency, code snippet, ver
 ```bash
 git clone https://github.com/Samar0-star/SVEL.git && cd SVEL
 pip install -e .
-python3 -m pytest -v                                         # 39 zero-token unit & cage tests
+python3 -m pytest -v                                         # 45 zero-token unit & cage tests
 svel scoreboard                                              # Render verified table (0 API calls)
 python3 benchmarks/run_hallucination_scoreboard.py --rescore # Deterministic re-audit of logs
 python3 benchmarks/run_hallucination_scoreboard.py           # Re-run live queries (BYOK keys)

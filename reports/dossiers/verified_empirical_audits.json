@@ -1,7 +1,7 @@
 {
   "session_id": "verified_empirical_audits",
   "mission_name": "SVEL Reproducible Empirical Audits (4 Datasets)",
-  "generated_at_utc": "2026-12-11 06:52:32 UTC",
+  "generated_at_utc": "2026-12-11 07:03:22 UTC",
   "findings": [
     {
       "id": "AUDIT-STARR-EPISTASIS-01",
@@ -153,5 +153,5 @@
       }
     }
   },
-  "payload_sha256": "d3358c34ebcb8ca22f8076643738b287b69dcf37cdf8583809e2d4a91b96ef07"
+  "payload_sha256": "01478bbbc1b48161d55ad4542017a62d96436f68dfc8b6df51fc1bf6807f3255"
 }

@@ -648,6 +648,9 @@ def _print_help(console: Any) -> None:
         ("/status", "Show active provider, masked key, tiered models, health, and last artifacts"),
         ("/doctor", "Run zero-token environment, backend, and provider diagnostics"),
         ("/verify [file_or_claim]", "Run zero-token reality, derivation, or AST security verification"),
+        ("/skills [domain]", "List or inspect domain-specific scientific skills"),
+        ("/templates [domain]", "List or inspect Ph.D. experiment templates"),
+        ("/loop <question>", "Run the focused DeepResearch loop -> executed .ipynb + falsification"),
         ("/exit", "Exit SVEL interactive mode"),
     ]
     if console is not None and Table is not None:
@@ -757,6 +760,13 @@ def handle_slash_command(
         run_verify(arg.strip() or None, console=console)
     elif cmd_lower == "/scoreboard":
         run_scoreboard_cli(live="--live" in arg.split(), console=console)
+    elif cmd_lower == "/skills":
+        run_skills_cli(domain=arg.strip() or None, console=console)
+    elif cmd_lower == "/templates":
+        run_templates_cli(domain=arg.strip() or None, console=console)
+    elif cmd_lower == "/loop":
+        q = arg.strip() or "Evaluate empirical robustness of candidate physical law"
+        run_focused_loop_cli(prompt=q, domain=state.domain, cycles=min(2, state.cycles), dry_run=state.dry_run, state=state, console=console)
     else:
         _emit(
             console,
@@ -938,13 +948,166 @@ def run_scoreboard_cli(
     return 0
 
 
+def run_skills_cli(
+    domain: Optional[str] = None,
+    query: Optional[str] = None,
+    console: Any = None,
+) -> int:
+    """List or import SVEL domain-specific scientific skills."""
+    from svel.notebook_lab import import_domain_skills, list_available_skills
+
+    if query:
+        bundles = import_domain_skills(query=query, domain=domain or "general", max_skills=5)
+        rows = [{"name": b.name, "domain": b.domain, "tier": "imported", "description": b.description} for b in bundles]
+        title = f"SVEL Matched Domain Skills (query={query!r}, domain={domain or 'general'})"
+    else:
+        rows = list_available_skills(domain=domain)
+        title = f"SVEL Available Scientific Skills ({len(rows)} matched)"
+
+    if console is not None and Table is not None:
+        table = Table(title=title, box=box.ROUNDED, border_style="cyan")
+        table.add_column("Skill", style="bold cyan", no_wrap=True)
+        table.add_column("Domain", style="white")
+        table.add_column("Description", style="dim", overflow="fold")
+        for r in rows[:30]:
+            table.add_row(r["name"], r["domain"], r["description"][:140])
+        console.print(table)
+    else:
+        print(f"=== {title} ===")
+        for r in rows[:30]:
+            print(f"  - {r['name']} [{r['domain']}]: {r['description'][:120]}")
+    return 0
+
+
+def run_templates_cli(
+    domain: Optional[str] = None,
+    query: Optional[str] = None,
+    console: Any = None,
+) -> int:
+    """List or import SVEL domain-specific experiment templates."""
+    from svel.notebook_lab import import_experiment_template, list_available_templates
+
+    if query:
+        tmpl = import_experiment_template(query=query, domain=domain or "general", use_llm=False)
+        rows = [tmpl.to_dict()] if tmpl else []
+        title = f"SVEL Matched Template (query={query!r}, domain={domain or 'general'})"
+    else:
+        rows = list_available_templates(domain=domain)
+        title = f"SVEL Available Experiment Templates ({len(rows)} matched)"
+
+    if console is not None and Table is not None:
+        table = Table(title=title, box=box.ROUNDED, border_style="cyan")
+        table.add_column("Template", style="bold cyan", no_wrap=True)
+        table.add_column("Domain", style="white")
+        table.add_column("Rigor", justify="right", style="green")
+        table.add_column("Title", style="dim", overflow="fold")
+        for r in rows:
+            table.add_row(r["name"], r["domain"], f"{r.get('rigor_score', 0.8):.2f}", r.get("title", ""))
+        console.print(table)
+    else:
+        print(f"=== {title} ===")
+        for r in rows:
+            print(f"  - {r['name']} [{r['domain']}, rigor={r.get('rigor_score', 0.8):.2f}]: {r.get('title', '')}")
+    return 0
+
+
+def run_focused_loop_cli(
+    prompt: str,
+    domain: str = "general",
+    cycles: int = 2,
+    skills: Optional[List[str]] = None,
+    template: Optional[str] = None,
+    dry_run: bool = False,
+    enable_thinking: bool = True,
+    output_dir: str = "reports",
+    state: Optional[SessionState] = None,
+    console: Any = None,
+) -> int:
+    """Execute SVEL's focused DeepResearch loop with skill/template imports and live `.ipynb` execution."""
+    from backend.orchestration.focused_research_loop import FocusedResearchLoop
+
+    def _on_prog(ev: Dict[str, Any]) -> None:
+        _emit(console, f"[cyan][{ev['phase']}][/] {ev['message']}", f"[{ev['phase']}] {ev['message']}")
+
+    loop = FocusedResearchLoop(
+        research_question=prompt,
+        domain=domain,
+        max_cycles=cycles,
+        skill_names=skills,
+        template_name=template,
+        dry_run=dry_run,
+        enable_thinking=enable_thinking,
+        output_dir=output_dir,
+        on_progress=_on_prog,
+    )
+    res = loop.run()
+    if state is not None:
+        state.last_mission_id = res.mission_id
+        state.last_notebook_path = res.notebook_path
+        state.last_dossier_md = res.dossier_md
+        state.last_dossier_json = res.dossier_json
+
+    _print_artifact_paths(
+        console=console,
+        notebook_path=res.notebook_path,
+        dossier_md=res.dossier_md,
+        dossier_json=res.dossier_json,
+        status=f"{res.status} (survived={len(res.surviving_claims)}, falsified={len(res.falsified_claims)})",
+    )
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Primary synchronous entry point for the `svel` console script."""
     args_list = list(sys.argv[1:] if argv is None else argv)
     _configure_cli_logging()
     load_svel_env()
 
-    # Subcommand routing (`svel doctor`, `svel verify [target]`, `svel scoreboard`) without breaking `svel "prompt"`
+    # Subcommand routing (`svel doctor`, `svel verify`, `svel scoreboard`, `svel skills`, `svel templates`, `svel loop`)
+    if args_list and args_list[0] == "skills":
+        sk_parser = argparse.ArgumentParser(prog="svel skills", description="Inspect SVEL domain-specific skills.")
+        sk_parser.add_argument("--domain", type=str, default=None, help="Filter skills by scientific domain.")
+        sk_parser.add_argument("--query", type=str, default=None, help="Rank matching skills for a research objective.")
+        sk_parser.add_argument("--stream", action="store_true", help="Plain text output.")
+        sk_args = sk_parser.parse_args(args_list[1:])
+        console = None if sk_args.stream else _make_console()
+        return run_skills_cli(domain=sk_args.domain, query=sk_args.query, console=console)
+
+    if args_list and args_list[0] == "templates":
+        tm_parser = argparse.ArgumentParser(prog="svel templates", description="Inspect SVEL experiment templates.")
+        tm_parser.add_argument("--domain", type=str, default=None, help="Filter templates by domain.")
+        tm_parser.add_argument("--query", type=str, default=None, help="Match best template for a hypothesis/topic.")
+        tm_parser.add_argument("--stream", action="store_true", help="Plain text output.")
+        tm_args = tm_parser.parse_args(args_list[1:])
+        console = None if tm_args.stream else _make_console()
+        return run_templates_cli(domain=tm_args.domain, query=tm_args.query, console=console)
+
+    if args_list and args_list[0] == "loop":
+        lp_parser = argparse.ArgumentParser(prog="svel loop", description="Run SVEL Focused Research Loop -> executed .ipynb + falsification.")
+        lp_parser.add_argument("prompt", type=str, help="Research objective or hypothesis to test.")
+        lp_parser.add_argument("--domain", type=str, default="general", help="Scientific domain.")
+        lp_parser.add_argument("--cycles", type=int, default=2, help="Max cycles (default: 2).")
+        lp_parser.add_argument("--skills", type=str, default=None, help="Comma-separated domain skill names to import.")
+        lp_parser.add_argument("--template", type=str, default=None, help="Specific template name to bind.")
+        lp_parser.add_argument("--output-dir", type=str, default="reports", help="Output directory for executed .ipynb and dossier.")
+        lp_parser.add_argument("--dry-run", action="store_true", help="Run deterministic offline experiment & falsification without API keys.")
+        lp_parser.add_argument("--no-thinking", action="store_true", help="Disable reasoning/thinking mode when invoking live models.")
+        lp_parser.add_argument("--stream", action="store_true", help="Plain text output.")
+        lp_args = lp_parser.parse_args(args_list[1:])
+        console = None if lp_args.stream else _make_console()
+        skill_list = [s.strip() for s in lp_args.skills.split(",") if s.strip()] if lp_args.skills else None
+        return run_focused_loop_cli(
+            prompt=lp_args.prompt,
+            domain=lp_args.domain,
+            cycles=lp_args.cycles,
+            skills=skill_list,
+            template=lp_args.template,
+            dry_run=lp_args.dry_run,
+            enable_thinking=not lp_args.no_thinking,
+            output_dir=lp_args.output_dir,
+            console=console,
+        )
+
     if args_list and args_list[0] == "scoreboard":
         sb_parser = argparse.ArgumentParser(prog="svel scoreboard", description="Show or run SVEL Hallucination Scoreboard.")
         sb_parser.add_argument("--live", action="store_true", help="Re-run the live frontier benchmark.")

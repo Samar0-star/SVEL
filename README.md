@@ -147,6 +147,9 @@ Built-in slash commands inside `svel> `:
 | `/doctor` | Run zero-token system, dependency, backend, and provider diagnostics |
 | `/verify <file_or_claim>` | Run zero-token reality, derivation, or AST security checks |
 | `/scoreboard` | Display the Frontier LLM Hallucination Scoreboard (`--live` to re-run) |
+| `/skills [domain]` | Inspect & import domain-specific scientific skills (`54` available) |
+| `/templates [domain]` | Inspect & bind Ph.D. experiment templates (`29` registered) |
+| `/loop <question>` | Run `FocusedResearchLoop` -> executed `.ipynb` + falsification + dossier |
 | `/exit` | Exit interactive mode |
 
 ### 2. One-Shot Research Campaign + Live Notebook & Report Flow
@@ -161,6 +164,42 @@ svel "Investigate thermodynamic determinants of spike-receptor mutations" \
 Every campaign connects directly to `DeepResearchOrchestrator` (`hypothesis generation -> experiment design -> verification gates -> executed .ipynb notebook -> epistemic dossier`), streams phase progress to your terminal, and prints the generated output paths:
 - **Master Jupyter Notebook (`.ipynb`)**: `reports/notebooks/<mission>_master.ipynb` (1-to-1 claim-to-cell mapping with executable code, PoW SHA-256 hashes, SciPy stats, and Plotly figures)
 - **Epistemic Discovery Dossier (`.md` & `.json`)**: `reports/discovery_dossier_<mission>.md` and `.json`
+
+### 3. Focused Agent Loop & Live Jupyter Experiment Lab (`svel loop`)
+
+Run a compact, bounded multi-cycle version of the full orchestrator (`FocusedResearchLoop`) where agents automatically import domain-specific skills (`backend/skills/`) and experiment templates (`backend/experiments/template_registry.py`), write and **execute** experiments cell-by-cell inside `CleanroomExecutionCage` to generate real `.ipynb` outputs, and run Popperian `FalsificationEngine` checks:
+
+```bash
+# Inspect domain-matched skills & registered experiment templates
+svel skills --domain physics
+svel templates --domain physics
+
+# Run the focused 5-phase loop (CLI, dry-run or live BYOK with thinking ON)
+svel loop "Evaluate scaling invariance under thermal perturbations" --domain physics --cycles 2 --dry-run
+```
+
+Or import directly from Python in custom agent workflows:
+
+```python
+from svel import (
+    FocusedResearchLoop,
+    NotebookExperimentBuilder,
+    import_domain_skills,
+    import_experiment_template,
+)
+
+skills = import_domain_skills("nonlinear dynamics lyapunov stability", domain="physics", max_skills=3)
+template = import_experiment_template("pendulum stability", domain="physics")
+
+# Option A: Build & execute cells incrementally inside a cleanroom Jupyter notebook
+nb = NotebookExperimentBuilder(title="Pendulum Stability Audit", domain="physics")
+nb.add_skills_and_template_cells(skills=skills, template=template)
+nb.add_and_run_code_cell("import math; print('GROUNDING_DATA:{\"status\":\"ok\"}')")
+nb.save("reports/notebooks/custom_experiment.ipynb")
+
+# Option B: Run all 5 orchestrator phases (imports -> hypothesis -> .ipynb -> falsify -> dossier)
+result = FocusedResearchLoop("Test chaotic attractor divergence stability", domain="physics", dry_run=True).run()
+```
 
 ---
 
@@ -246,19 +285,22 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 ├── requirements.txt
 ├── .env.example                       # Zero-secret BYOK & tiered model template
 ├── demo_verification_cage.py          # Standalone zero-token cage & kernel runner (`svel-verify`)
-├── svel/                              # Interactive developer/scientist CLI package (`svel`)
+├── svel/                              # Interactive developer/scientist CLI & SDK package (`svel`)
 │   ├── __init__.py
 │   ├── __main__.py
-│   ├── cli.py                         # Interactive REPL, slash commands, one-shot & zero-token CLI
+│   ├── cli.py                         # Interactive REPL, slash commands, focused loop & zero-token CLI
+│   ├── notebook_lab.py                # Skill/template importers & Cleanroom Jupyter `.ipynb` builder
 │   └── onboarding.py                  # Masked BYOK wizard, Smart Tiered Model routing, .env persistence
 ├── benchmarks/
-│   ├── run_hallucination_scoreboard.py  # 40-claim live frontier hallucination runner
+│   ├── run_hallucination_scoreboard.py  # 72-claim live frontier hallucination & focused-loop runner
 │   ├── generate_readme_charts.py        # Publication-grade README chart generator
 │   ├── scoreboard_results.json          # Verified scoreboard summary + claim records
-│   ├── scoreboard_logs.jsonl            # Exact per-claim audit log (all 48 attempts)
+│   ├── scoreboard_logs.jsonl            # Exact per-claim audit log (all 72 attempts)
 │   ├── run_verified_audits.py           # Reproducible 4-dataset audit pipeline
 │   └── verified_audit_results.json      # Canonical audit output metrics
 ├── tests/
+│   ├── test_focused_loop_and_notebook_lab.py # Notebook lab, skill/template & FocusedResearchLoop tests
+│   ├── test_hallucination_scoreboard.py # Frontier scoreboard verifiers & chart generation tests
 │   ├── test_imports_and_security.py   # Full backend/ import + AST/sandbox security tests
 │   ├── test_physics_and_validation.py # Benettin, Thermo, Grounding, Reality, Morgue tests
 │   └── test_verified_audits_and_cage.py

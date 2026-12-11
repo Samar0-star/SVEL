@@ -9,6 +9,7 @@ Provides two-stage isolated Python execution for experiment validation:
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
+import site
 import subprocess
 import sys
 import tempfile
@@ -52,6 +53,14 @@ class HermeticSandbox:
 
         t0 = time.perf_counter()
         # OWASP: Strip parent environment secrets while preserving Python module resolution
+        site_paths = [
+            p for p in sys.path
+            if p and ("site-packages" in p or "dist-packages" in p) and os.path.isdir(p)
+        ]
+        user_site = site.getusersitepackages()
+        if user_site and os.path.isdir(user_site) and user_site not in site_paths:
+            site_paths.append(user_site)
+
         with tempfile.TemporaryDirectory(prefix="svel_sandbox_") as tmpdir:
             clean_env = {
                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -59,6 +68,8 @@ class HermeticSandbox:
                 "TMPDIR": tmpdir,
                 "PYTHONDONTWRITEBYTECODE": "1",
             }
+            if site_paths:
+                clean_env["PYTHONPATH"] = os.pathsep.join(site_paths)
             script_path = Path(tmpdir) / "experiment.py"
             script_path.write_text(code_str, encoding="utf-8")
             try:

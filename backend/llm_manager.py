@@ -1148,6 +1148,9 @@ def _should_retry_llm_call(exc: Exception) -> bool:
 
 _INTERNAL_ROUTING_KWARGS = {
     "task",
+    "task_hint",
+    "source",
+    "enable_thinking",
     "api_key",
     "base_url",
     "return_full_object",
