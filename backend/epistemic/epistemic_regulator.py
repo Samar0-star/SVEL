@@ -156,24 +156,22 @@ class EpistemicReaper:
 
     def assess_intuition(self, edge: Any) -> float:
         """
-        GODZILLA UPGRADE: Judge a GNN 'Hunch'.
+        Judge a GNN 'Hunch' with contradiction gating and uncertainty damping.
         Returns a score (0.0-1.0) indicating whether this intuition is worth pursuing.
         """
-        # 1. Contradiction Check (Placeholder for V1)
-        # Does this edge contradict known facts?
-        # if self.world_model.contradicts(edge): return 0.0
-        
-        # 2. Confidence Calibration
-        
-        confidence = float(edge.confidence)
-        
-        # [TITAN V177.0] BAYESIAN DAMPING (NON-HEURISTIC)
-        # Physically abolish the degree-based maturity fraud.
-        # Utilize the GNN's stochastic uncertainty (sigma) to damp confidence.
-        uncertainty = getattr(edge, "uncertainty", 0.0)
-        
-        # High uncertainty physically reduces trust in the hunch.
-        # 1.0 / (1 + sigma) provides a mathematically grounded damping manifold.
+        # 1. Contradiction Check (fail-closed if edge or WorldModel flags a contradiction)
+        if any(bool(getattr(edge, attr, False)) for attr in ("contradicts", "refuted", "is_contradicted")):
+            return 0.0
+        if self.world_model is not None and callable(getattr(self.world_model, "contradicts", None)):
+            try:
+                if self.world_model.contradicts(edge):
+                    return 0.0
+            except Exception as e:
+                logger.debug(f"WorldModel.contradicts check skipped: {e}")
+
+        # 2. Confidence Calibration via Bayesian uncertainty damping
+        confidence = max(0.0, min(1.0, float(getattr(edge, "confidence", 0.0))))
+        uncertainty = max(0.0, float(getattr(edge, "uncertainty", 0.0) or 0.0))
         damping = 1.0 / (1.0 + uncertainty)
         return confidence * damping
 

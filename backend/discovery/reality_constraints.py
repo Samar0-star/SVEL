@@ -15,6 +15,37 @@ from enum import Enum
 logger = logging.getLogger(__name__)
 
 
+def _local_sentence(text_lower: str, match_start: int) -> str:
+    """Extract the local sentence or semicolon-delimited clause around a match index."""
+    clause_start = max(
+        text_lower.rfind(".", 0, match_start),
+        text_lower.rfind(";", 0, match_start),
+        text_lower.rfind("\n", 0, match_start),
+    ) + 1
+    candidates = [idx for idx in (text_lower.find(".", match_start), text_lower.find(";", match_start), text_lower.find("\n", match_start)) if idx != -1]
+    clause_end = min(candidates) if candidates else len(text_lower)
+    return text_lower[clause_start:clause_end]
+
+
+def _is_negated_in_clause(text_lower: str, match_start: int) -> bool:
+    """Return True if the local sentence/clause explicitly denies or refutes the matched claim."""
+    clause_start = max(
+        text_lower.rfind(".", 0, match_start),
+        text_lower.rfind(";", 0, match_start),
+        text_lower.rfind("\n", 0, match_start),
+    ) + 1
+    prefix = text_lower[clause_start:match_start]
+    if re.search(
+        r"\b(no|not|never|neither|nor|cannot|can't|impossible|unverified|unestablished|retracted|unreproduced|no known|no verified|failed to|fails to|unable to|does not|do not|cannot exhibit|not been verified|not verified|not been experimentally established|has not|have not)\b",
+        prefix,
+    ):
+        return True
+    trimmed = text_lower.lstrip()
+    if trimmed.startswith(("no.", "no,", "no:", "no—", "no -", "no ")) and match_start < 320:
+        return True
+    return False
+
+
 def _has_verified_superconductor_regime(text_lower: str) -> bool:
     """
     Shared superconductor exception rule across Step 1 (pattern matching) and
@@ -31,6 +62,30 @@ def _has_verified_superconductor_regime(text_lower: str) -> bool:
     if claims_ambient and ("room temperature" in text_lower or "hydride" in text_lower):
         return False
     return has_supercond_keyword or has_high_pressure_hydride
+
+
+def _is_scientific_free_energy(text_lower: str, match_start: int) -> bool:
+    """
+    Distinguish thermodynamic state-function terms ('Gibbs free energy', 'binding free energy',
+    'free energy change') from perpetual-motion 'free energy machine/device' claims.
+    """
+    window_start = max(0, match_start - 32)
+    window_end = min(len(text_lower), match_start + len("free energy") + 28)
+    window = text_lower[window_start:window_end]
+    scientific_prefixes = (
+        "gibbs", "helmholtz", "binding", "solvation", "activation",
+        "standard", "surface", "reaction", "excess", "molar", "folding",
+        "interaction", "transfer", "ligand", "delta", "Δg", "δg",
+    )
+    scientific_suffixes = ("change", "of binding", "of activation", "of solvation", "of reaction", "of formation", "landscape", "profile", "difference", "barrier")
+    if any(p in text_lower[window_start:match_start] for p in scientific_prefixes):
+        return True
+    after = text_lower[match_start + len("free energy"):window_end]
+    if any(s in after for s in scientific_suffixes):
+        return True
+    if "kcal/mol" in window or "kj/mol" in window or "delta_g" in text_lower or "Δg" in text_lower:
+        return True
+    return False
 
 
 class ConstraintType(Enum):
@@ -122,6 +177,12 @@ async def check_reality_constraints(assumption: str, llm_manager=None) -> Tuple[
     for constraint_type, constraint_data in REALITY_CONSTRAINTS.items():
         for violation_pattern in constraint_data["violations"]:
             if violation_pattern.lower() in assumption_lower:
+                idx = assumption_lower.find(violation_pattern.lower())
+                if _is_negated_in_clause(assumption_lower, idx):
+                    continue
+                if violation_pattern.lower() == "free energy":
+                    if _is_scientific_free_energy(assumption_lower, idx):
+                        continue
                 if violation_pattern.lower() == "zero resistance at room temperature":
                     if _has_verified_superconductor_regime(assumption_lower):
                         continue
@@ -222,8 +283,13 @@ def _check_numerical_impossibilities(assumption: str) -> Optional[str]:
     # D. SCALING: Infinite / zero-dissipation impossibilities
     non_zero_quantities = ["resistance", "impedance", "defects", "grain boundaries"]
     for qty in non_zero_quantities:
-        if re.search(rf"\b(zero|0|nil|infinite)\s+{qty}\b", assumption.lower()):
-            if qty == "resistance" and _has_verified_superconductor_regime(assumption.lower()):
+        m = re.search(rf"\b(zero|0|nil|infinite)\s+{qty}\b", assumption.lower())
+        if m:
+            assump_low = assumption.lower()
+            local_clause = _local_sentence(assump_low, m.start())
+            if _is_negated_in_clause(assump_low, m.start()):
+                continue
+            if qty == "resistance" and _has_verified_superconductor_regime(local_clause):
                 continue
             return f"Physical Violation: Zero or infinite {qty} is unphysical outside verified cryogenic/high-pressure superconducting regimes."
     
@@ -364,6 +430,11 @@ class RealityConstraints:
             for constraint_type, constraint_data in REALITY_CONSTRAINTS.items():
                 for violation_pattern in constraint_data["violations"]:
                     if violation_pattern.lower() in desc:
+                        idx = desc.find(violation_pattern.lower())
+                        if _is_negated_in_clause(desc, idx):
+                            continue
+                        if violation_pattern.lower() == "free energy" and _is_scientific_free_energy(desc, idx):
+                            continue
                         if violation_pattern.lower() == "zero resistance at room temperature":
                             if _has_verified_superconductor_regime(desc):
                                 continue

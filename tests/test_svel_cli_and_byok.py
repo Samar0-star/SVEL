@@ -540,3 +540,34 @@ def test_svel_subcommands_doctor_and_verify(capsys):
     assert svel_cli.main(["verify", str(REPO_ROOT / "backend" / "sandbox" / "ast_inspector.py"), "--stream"]) == 0
     ver_out = capsys.readouterr().out
     assert "PASS" in ver_out
+
+
+def test_svel_scoreboard_cli_renders_json_report(tmp_path, capsys):
+    """`run_scoreboard_cli` formats scoreboard summary cleanly in plain-text stream mode."""
+    sample = {
+        "headline": "We tested 4 frontier LLMs on 48 scientific claims.",
+        "totals": {"claims_tested": 48, "hallucinations": 12, "hallucination_rate_pct": 25.0, "svel_caught": 12, "svel_catch_rate_pct": 100.0},
+        "models": [
+            {
+                "model_id": "gemini-3-flash-preview",
+                "display_name": "Gemini 3 Flash Preview",
+                "lab": "Google",
+                "claims_tested": 12,
+                "hallucinations": 3,
+                "hallucination_rate_pct": 25.0,
+                "svel_caught": 3,
+                "svel_catch_rate_pct": 100.0,
+                "false_positives": 0,
+                "avg_latency_s": 6.5,
+            }
+        ],
+    }
+    report = tmp_path / "scoreboard_results.json"
+    report.write_text(json.dumps(sample), encoding="utf-8")
+
+    code = svel_cli.run_scoreboard_cli(live=False, results_path=report, console=None)
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "SVEL Frontier LLM Hallucination Scoreboard" in out
+    assert "Gemini 3 Flash Preview" in out
+    assert svel_cli.run_scoreboard_cli(live=False, results_path=tmp_path / "missing.json", console=None) == 1

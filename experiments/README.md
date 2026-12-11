@@ -1,6 +1,6 @@
 # SVEL Executed Empirical Notebooks
 
-All notebooks in this directory are fully executed against local empirical datasets in [`../data/`](../data/) using `nbconvert --execute`, with zero placeholders and verified outputs stored directly in each `.ipynb`.
+All notebooks in this directory are fully executed against local empirical datasets in [`../data/`](../data/) using `nbconvert --execute`, with zero placeholders and verified outputs stored directly in each `.ipynb`. *(Legacy unexecuted/duplicate drafts from earlier iterations were intentionally purged so only verified, executed notebooks remain.)*
 
 | Notebook | Datasets Used | Empirical Focus & Outcome |
 | :--- | :--- | :--- |

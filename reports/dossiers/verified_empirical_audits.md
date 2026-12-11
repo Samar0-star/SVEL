@@ -1,8 +1,8 @@
 # Verified Epistemic Audit Dossier: SVEL Reproducible Empirical Audits (4 Datasets)
 
 - **Session ID**: `verified_empirical_audits`
-- **Generated (UTC)**: `2026-12-08 10:56:48 UTC`
-- **Canonical SHA-256**: `499da8ab5234d0aef3fb5efc48aa7c405d174544fffc96e3d5d15400e844849b`
+- **Generated (UTC)**: `2026-12-10 19:37:44 UTC`
+- **Canonical SHA-256**: `5b74de03cf9e54b2e2e388d4b188f8f853178f529827afee65286530a2978db9`
 
 ## Empirical Outcomes
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ULTRON AI SCIENTIST — PURE HEADLESS COMPUTE ENGINE & TERMINAL UI
-================================================================
-The primary command-line interface for autonomous scientific research.
+SVEL (Scientific Verification Engine Layer) — HEADLESS COMPUTE ENGINE & TERMINAL UI
+==================================================================================
+The primary command-line interface for autonomous scientific verification & discovery.
 Features:
 - Vibrant, multi-pane real-time terminal dashboard (Rich Cyberpunk Theme)
 - Live Thinking & Cognitive Reasoner display

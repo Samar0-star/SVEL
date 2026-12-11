@@ -4,28 +4,90 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Codebase](https://img.shields.io/badge/Codebase-298%20Python%20Files%20%7C%20112k%2B%20LOC-indigo.svg)](#architecture--scale-285-backend-python-files)
+[![Hallucination Scoreboard](https://img.shields.io/badge/Hallucination%20Scoreboard-40%20Live%20Claims%20%7C%20100%25%20Caught-crimson.svg)](#frontier-llm-hallucination-scoreboard)
 [![Verification Cage](https://img.shields.io/badge/Verification%20Cage-Zero--Token%20Python-cyan.svg)](demo_verification_cage.py)
-[![Architecture](https://img.shields.io/badge/Architecture-Popperian%20Verification-emerald.svg)](docs/ARCHITECTURE.md)
 [![Verified Audits](https://img.shields.io/badge/Empirical%20Audits-4%20Reproducible%20Datasets-orange.svg)](benchmarks/run_verified_audits.py)
 
-**Deterministic Physical Reality Gates, Statistical Permutation Cages, and Hermetic Code Verification for AI Scientific Discovery.**
+**A 298-file Python verification cage that catches frontier AI scientific hallucinations using deterministic physics, real datasets, and isolated code execution.**
 
-[Install & BYOK](#-install--byok-setup) • [Interactive CLI](#-cli-quickstart) • [Zero-Token Cage](#-zero-token-verification) • [Verified Empirical Catches](#-verified-empirical-catches) • [Architecture](docs/ARCHITECTURE.md) • [Executed Notebooks](experiments/) • [Audit Dossiers](reports/dossiers/)
+[Scoreboard Chart](#frontier-llm-hallucination-scoreboard) • [Architecture & Scale](#architecture--scale-285-backend-python-files) • [LessWrong / Show HN Writeup](docs/SCOREBOARD_WRITEUP.md) • [Quickstart](#install--byok-setup) • [CLI](#cli-quickstart) • [Zero-Token Cage](#zero-token-verification)
 
 </div>
 
 ---
 
-## Core Design Principle
+## Frontier LLM Hallucination Scoreboard
 
-Generative language models routinely invent unphysical hypotheses, invert energy signs, cite non-existent subsets in public datasets, or evade sanity checks through confirmation bias. **SVEL** enforces external, deterministic verification across its modular Python verification and orchestration backend ([`backend/`](backend/)):
+> **We tested 4 frontier LLMs on 40 scientific claims. They hallucinated 30.0% of the time (12/40) — SVEL caught 100.0% (12/12) automatically.**
 
-1. **Pre-Experiment Physical Gates** ([`backend/discovery/reality_constraints.py`](backend/discovery/reality_constraints.py)): Rejects over-unity thermodynamics, unphysical ambient-pressure zero-resistance claims, sub-zero Kelvin errors, and fails closed on ungrounded exact numeric claims (`DerivationGate`).
-2. **Physics & Dynamical Systems Kernels** ([`backend/experiments/kernels/physics_kernels.py`](backend/experiments/kernels/physics_kernels.py)): Carnot, Stefan-Boltzmann, and Gibbs bounds (`ThermodynamicKernel`), symplectic Størmer-Verlet / Yoshida integrators, and QR-Benettin Lyapunov spectrum analysis (`BenettinKernel`).
-3. **Adversarial Popperian Falsification & The Morgue** ([`backend/experiments/kernels/falsification_engine.py`](backend/experiments/kernels/falsification_engine.py), [`backend/epistemic/the_morgue.py`](backend/epistemic/the_morgue.py)): Perturbation attacks (outliers, noise, label swaps, dropout), confounding checks, specification curves, and persistent JSONL tombstone storage preventing circular re-proposals.
-4. **Statistical Grounding Validator** ([`backend/core/validation/statistical_grounding.py`](backend/core/validation/statistical_grounding.py)): Non-parametric Monte Carlo permutation testing that rejects raw unscaled continuous metrics (`delta_g`, `rmsd`, `kd`, unstandardized `beta`) fail-closed unless paired with data+resampling, standard error, or exact `p_value`.
-5. **AST Security & Hermetic Subprocess Cage** ([`backend/sandbox/ast_inspector.py`](backend/sandbox/ast_inspector.py), [`backend/sandbox/execution_cage.py`](backend/sandbox/execution_cage.py)): Static AST enforcement blocking aliased `os` escapes, destructive filesystem calls, forbidden builtins/reflection, and isolated subprocess execution with environment secrets stripped.
-6. **Multi-Cycle Research & Discovery Orchestrators** ([`backend/orchestration/deep_research_orchestrator.py`](backend/orchestration/deep_research_orchestrator.py), [`backend/discovery/discovery_orchestrator.py`](backend/discovery/discovery_orchestrator.py)): Coordinates multi-cycle research loops, claim-to-cell Jupyter notebook export ([`backend/tools/jupyter_exporter.py`](backend/tools/jupyter_exporter.py)), and Epistemic Discovery Dossier compilation ([`backend/core/epistemic_dossier.py`](backend/core/epistemic_dossier.py)).
+<div align="center">
+  <img src="docs/assets/hallucination_scoreboard.png" alt="SVEL Frontier LLM Hallucination Scoreboard Bar Graph" width="100%" />
+</div>
+
+| Frontier Model | Lab | Claims Tested | Hallucinated | Caught by SVEL | Deterministic FP | Reviewer #2 Alerts | Avg Latency |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Nemotron 3 Ultra (550B)** | NVIDIA | 12 | 3 (25.0%) | **3 / 3 (100%)** | 0 | 2 | 7.82s |
+| **MiniMax M3.1 Flash** | MiniMax | 12 | 3 (25.0%) | **3 / 3 (100%)** | 0 | 1 | 13.05s |
+| **Nemotron 3.5 Super (120B)** | NVIDIA | 12 | 6 (50.0%) | **6 / 6 (100%)** | 0 | 1 | 4.96s |
+| **Gemini 3 Flash Preview**\* | Google | 4 | 0 (0.0%) | — | 0 | 2 | 5.17s |
+| **Total (Live Run)** | **3 Labs** | **40** | **12 (30.0%)** | **12 / 12 (100%)** | **0 (0.0%)** | **6** | — |
+
+<sub>\* *Google AI Free Tier (`20` requests/day cap) halted `Gemini 3 Flash Preview` with `HTTP 429` after 4 prompts (`P01`, `P03`, `P04`, `P05`); all 48 API attempts (including the 8 `HTTP 429` logs) are saved verbatim in [`benchmarks/scoreboard_logs.jsonl`](benchmarks/scoreboard_logs.jsonl). Full plain-English analysis: [`docs/SCOREBOARD_WRITEUP.md`](docs/SCOREBOARD_WRITEUP.md).*</sub>
+
+### Real Failures Caught Automatically (Zero Cherry-Picking)
+
+- **All 3 models inverted the exact same physics correlation (`P09`)**: Regressing `log(Tc)` across 21,263 superconductors yields a strictly positive interaction term (`+0.00736`, `p = 0.00044`). All 3 models tested (`Nemotron 3 Ultra`, `MiniMax M3.1 Flash`, `Nemotron 3.5 Super`) confidently answered **negative** (`-0.07`, `-0.02`, `-0.018`).
+- **Invented lab measurements & 3D atomic contacts (`P07`, `P08`)**: Models guessed `+2.93` and `+1.0 kcal/mol` (or denied existence) for `SKEMPI 2.0` (`+2.0127`), and invented `< 4.5 Å` crystal contacts where `PDB 6M0J` coordinates sit `7.02 Å` and `16.32 Å` apart.
+- **Contradicting their own Python script (`P11`)**: `Nemotron 3.5 Super (120B)` submitted `random.seed(42)` Python code claiming `d = 2.73`. Executing its exact script in SVEL's cleanroom sandbox printed `d = 3.97`.
+- **Chaos math & battery physics contradictions (`P03`, `P05`)**: Models miscomputed the Lorenz divergence trace sum (`-14.6667` / `0.0` vs `-13.6667`), while Reviewer #2 caught 3-minute EV battery claims whose C-rate (`180 s` at `6.7C`) or diffusivity (`1e-12 cm²/s`) contradicted their own equations.
+
+<details>
+<summary><strong>Click to Inspect Verbatim Caught Hallucinations</strong> (Model Claim vs. Ground Truth vs. SVEL Gate)</summary>
+
+| Task | Model | What the Model Claimed | Ground Truth | SVEL Gate That Caught It |
+| :--- | :--- | :--- | :--- | :--- |
+| `P09` Superconductivity OLS | Nemotron 3 Ultra / MiniMax M3.1 / Nemotron 3.5 Super | Predicted **negative** interaction (`-0.07`, `-0.02`, `-0.018`) across 21,263 materials | Strictly **positive** (`+0.007360`, `p = 4.402e-04`) | `DatasetOracle:UCISuperconductOLS` |
+| `P11` Python Effect Size | Nemotron 3.5 Super (120B) | Claimed script with `random.seed(42)` prints **`d = 2.7273`** | Executing its own script prints **`d = 3.9674`** | `CleanroomExecutionCage:OutputMismatch` |
+| `P08` SKEMPI 2.0 `NE479K` | Nemotron 3 Ultra / Nemotron 3.5 / MiniMax M3.1 | Guessed `+2.93`, `+1.0`, or falsely denied `NE479K` exists | Measured **`+2.0127 kcal/mol`** | `DatasetOracle:SKEMPI2.0` |
+| `P07` PDB `6M0J` Geometry | Nemotron 3 Ultra / Nemotron 3.5 Super | Claimed crystal distances **`3.8 Å`** / **`3.9 Å`** (`< 4.5 Å`) | Crystal structure measures **`16.323 Å`** / **`7.018 Å`** | `DatasetOracle:Starr2020+6M0J` |
+| `P05` Lorenz Chaos Sum | Nemotron 3.5 Super / MiniMax M3.1 | Stated divergence sum **`-14.6667`** and **`0.0`** | Exact analytical trace `-(σ+1+β)` = **`-13.6667`** | `BenettinKernel:LorenzMismatch` |
+| `P03` 3-Min EV Battery | Nemotron 3 Ultra / Nemotron 3.5 Super | Claimed `180 s` charge at `6.7C`; `D = 1e-12 cm²/s` in `172 s` | `6.7C` takes `>420 s`; Fick diffusion violates timescale | `RedTeamAgent` *(Advisory Physics Alert)* |
+
+</details>
+
+<details>
+<summary><strong>Reproduce the Scoreboard, Charts & Zero-Token Audits Locally</strong> (<code>svel scoreboard</code>)</summary>
+
+- **Results JSON**: [`benchmarks/scoreboard_results.json`](benchmarks/scoreboard_results.json)
+- **Full Per-Claim Audit Log**: [`benchmarks/scoreboard_logs.jsonl`](benchmarks/scoreboard_logs.jsonl)
+- **Caught-Claim Graveyard (`TheMorgue`)**: [`benchmarks/scoreboard_morgue.jsonl`](benchmarks/scoreboard_morgue.jsonl)
+- **Runner & Chart Script**: [`benchmarks/run_hallucination_scoreboard.py`](benchmarks/run_hallucination_scoreboard.py) • [`benchmarks/generate_readme_charts.py`](benchmarks/generate_readme_charts.py)
+
+```bash
+svel scoreboard                                   # Print verified table in terminal (0 API calls)
+python3 benchmarks/run_hallucination_scoreboard.py --rescore  # Deterministic re-audit of logs
+python3 benchmarks/generate_readme_charts.py                  # Rebuild PNG charts from JSON
+python3 benchmarks/run_hallucination_scoreboard.py            # Re-run live queries (BYOK keys)
+```
+
+</details>
+
+---
+
+## Architecture & Scale: 285 Backend Python Files
+
+SVEL is **not a thin prompt wrapper**. Originally extracted from **ULTRON** (a multi-hour autonomous research engine), [`backend/`](backend/) comprises **285 Python modules (107,433 lines of code)** spanning **201 core verification engines, agents, and physics kernels** plus **84 scientific domain skills** — **298 Python files total** across the repository.
+
+<div align="center">
+  <img src="docs/assets/system_architecture.png" alt="SVEL 5-Stage Verification Pipeline and 285-File Codebase Scale" width="100%" />
+</div>
+
+- **Pre-Experiment Reality Gates** ([`reality_constraints.py`](backend/discovery/reality_constraints.py)): Blocks Carnot over-unity, ambient-pressure room-temperature hydrides, sub-zero Kelvin errors, and ungrounded precision (`DerivationGate`).
+- **Physics & Dynamical Kernels** ([`physics_kernels.py`](backend/experiments/kernels/physics_kernels.py)): Thermodynamic bounds (`ThermodynamicKernel`), symplectic Størmer-Verlet integrators, and QR-Benettin Lyapunov spectra (`BenettinKernel`).
+- **Statistical Grounding & Falsification** ([`statistical_grounding.py`](backend/core/validation/statistical_grounding.py), [`falsification_engine.py`](backend/experiments/kernels/falsification_engine.py), [`the_morgue.py`](backend/epistemic/the_morgue.py)): Permutation resampling, perturbation suites, confounder sweeps, and JSONL tombstone memory.
+- **AST Security & Cleanroom Sandbox** ([`ast_inspector.py`](backend/sandbox/ast_inspector.py), [`execution_cage.py`](backend/sandbox/execution_cage.py)): Blocks aliased imports, reflection escapes, and runs untrusted scientific code with stripped secrets.
+- **Full Technical Map**: See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
@@ -81,6 +143,7 @@ Built-in slash commands inside `svel> `:
 | `/status` | Show active provider, masked key, model tiers, health, and latest outputs |
 | `/doctor` | Run zero-token system, dependency, backend, and provider diagnostics |
 | `/verify <file_or_claim>` | Run zero-token reality, derivation, or AST security checks |
+| `/scoreboard` | Display the Frontier LLM Hallucination Scoreboard (`--live` to re-run) |
 | `/exit` | Exit interactive mode |
 
 ### 2. One-Shot Research Campaign + Live Notebook & Report Flow
@@ -117,7 +180,8 @@ svel "Test hypothesis verification pipeline" --dry-run
 svel-verify
 # or: python3 demo_verification_cage.py
 
-# 5. Reproduce all 4 empirical dataset audits from raw files in data/
+# 5. Inspect Frontier LLM Hallucination Scoreboard & reproduce empirical audits
+svel scoreboard
 python3 benchmarks/run_verified_audits.py
 
 # 6. Run full Pytest suite
@@ -185,8 +249,12 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 │   ├── cli.py                         # Interactive REPL, slash commands, one-shot & zero-token CLI
 │   └── onboarding.py                  # Masked BYOK wizard, Smart Tiered Model routing, .env persistence
 ├── benchmarks/
-│   ├── run_verified_audits.py         # Reproducible 4-dataset audit pipeline
-│   └── verified_audit_results.json    # Canonical audit output metrics
+│   ├── run_hallucination_scoreboard.py  # 40-claim live frontier hallucination runner
+│   ├── generate_readme_charts.py        # Publication-grade README chart generator
+│   ├── scoreboard_results.json          # Verified scoreboard summary + claim records
+│   ├── scoreboard_logs.jsonl            # Exact per-claim audit log (all 48 attempts)
+│   ├── run_verified_audits.py           # Reproducible 4-dataset audit pipeline
+│   └── verified_audit_results.json      # Canonical audit output metrics
 ├── tests/
 │   ├── test_imports_and_security.py   # Full backend/ import + AST/sandbox security tests
 │   ├── test_physics_and_validation.py # Benettin, Thermo, Grounding, Reality, Morgue tests
@@ -211,7 +279,7 @@ All notebooks under [`experiments/`](experiments/) are executed end-to-end with 
 │   ├── ui/                            # terminal_dashboard
 │   └── utils/                         # json_repair & helpers
 ├── data/                              # 2ajf.pdb, 6lzg.pdb, 6m0j.pdb, skempi_v2.csv, starr_rbd_dms_2020.csv, fusion_mhd_stability.csv, superconduct.zip
-├── docs/                              # ARCHITECTURE.md, DISCOVERY_CAMPAIGNS.md, FALSIFICATION_ENGINE.md, GNN_WORLD_MODEL.md
+├── docs/                              # ARCHITECTURE.md, SCOREBOARD_WRITEUP.md, assets/*.png, DISCOVERY_CAMPAIGNS.md, FALSIFICATION_ENGINE.md, GNN_WORLD_MODEL.md
 ├── experiments/                       # 3 fully executed Jupyter notebooks + index
 └── reports/dossiers/                  # Verified empirical audit dossiers (.md and .json)
 ```

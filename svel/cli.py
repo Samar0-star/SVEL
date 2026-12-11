@@ -755,6 +755,8 @@ def handle_slash_command(
         run_doctor(console=console)
     elif cmd_lower == "/verify":
         run_verify(arg.strip() or None, console=console)
+    elif cmd_lower == "/scoreboard":
+        run_scoreboard_cli(live="--live" in arg.split(), console=console)
     else:
         _emit(
             console,
@@ -826,6 +828,7 @@ def _build_main_parser() -> argparse.ArgumentParser:
 Subcommands:
   svel                         Interactive research & verification REPL (`svel> `)
   svel verify [file_or_claim]  Zero-token deterministic verification (cage, claim, or .py/.ipynb)
+  svel scoreboard [--live]     Show (or re-run) the Frontier LLM Hallucination Scoreboard
   svel doctor                  Zero-token environment, backend, and provider diagnostics
 
 Examples:
@@ -867,13 +870,88 @@ def _apply_cli_overrides(args: argparse.Namespace) -> None:
     )
 
 
+def run_scoreboard_cli(
+    live: bool = False,
+    results_path: Optional[Path] = None,
+    console: Any = None,
+) -> int:
+    """Display the SVEL Frontier LLM Hallucination Scoreboard (or run live with `--live`)."""
+    target_path = results_path or (_REPO_ROOT / "benchmarks" / "scoreboard_results.json")
+    if live:
+        from benchmarks.run_hallucination_scoreboard import run_scoreboard
+
+        bundle = run_scoreboard(output_dir=target_path.parent)
+    else:
+        if not target_path.exists():
+            _emit(
+                console,
+                f"[red]Scoreboard results not found at {target_path}. Run `svel scoreboard --live` first.[/]",
+                f"Scoreboard results not found at {target_path}. Run `svel scoreboard --live` first.",
+            )
+            return 1
+        bundle = json.loads(target_path.read_text(encoding="utf-8"))
+
+    headline = str(bundle.get("headline", "SVEL Frontier LLM Hallucination Scoreboard"))
+    rows = bundle.get("models", [])
+    totals = bundle.get("totals", {})
+
+    if console is not None and Table is not None and Panel is not None:
+        console.print(Panel(headline, title="SVEL Frontier Hallucination Scoreboard", border_style="cyan"))
+        table = Table(box=box.ROUNDED, border_style="cyan")
+        table.add_column("Frontier Model", style="bold white")
+        table.add_column("Lab", style="cyan")
+        table.add_column("Claims", justify="right")
+        table.add_column("Hallucinated", justify="right", style="red")
+        table.add_column("SVEL Caught", justify="right", style="green")
+        table.add_column("Det. FP", justify="right", style="yellow")
+        table.add_column("RedTeam Alerts", justify="right", style="magenta")
+        table.add_column("Avg Latency", justify="right", style="dim")
+        for m in rows:
+            table.add_row(
+                str(m.get("display_name", m.get("model_id"))),
+                str(m.get("lab", "-")),
+                str(m.get("claims_tested", 0)),
+                f"{m.get('hallucinations', 0)} ({m.get('hallucination_rate_pct', 0.0)}%)",
+                f"{m.get('svel_caught', 0)} ({m.get('svel_catch_rate_pct', 0.0)}%)",
+                str(m.get("false_positives", 0)),
+                str(m.get("red_team_alerts", 0)),
+                f"{m.get('avg_latency_s', 0.0)}s",
+            )
+        console.print(table)
+        console.print(
+            f"[dim]Totals: {totals.get('claims_tested', 0)} claims | "
+            f"{totals.get('hallucinations', 0)} hallucinated ({totals.get('hallucination_rate_pct', 0.0)}%) | "
+            f"{totals.get('svel_caught', 0)} caught ({totals.get('svel_catch_rate_pct', 0.0)}%) | "
+            f"det_fp={totals.get('false_positives', 0)} | red_team_alerts={totals.get('red_team_alerts', 0)}.[/]"
+        )
+    else:
+        print("=== SVEL Frontier LLM Hallucination Scoreboard ===")
+        print(headline)
+        for m in rows:
+            print(
+                f"  - {m.get('display_name')} ({m.get('lab')}): "
+                f"{m.get('claims_tested')} claims | "
+                f"hallucinated={m.get('hallucinations')} ({m.get('hallucination_rate_pct')}%) | "
+                f"caught={m.get('svel_caught')} ({m.get('svel_catch_rate_pct')}%) | "
+                f"det_fp={m.get('false_positives', 0)} | red_team_alerts={m.get('red_team_alerts', 0)}"
+            )
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Primary synchronous entry point for the `svel` console script."""
     args_list = list(sys.argv[1:] if argv is None else argv)
     _configure_cli_logging()
     load_svel_env()
 
-    # Subcommand routing (`svel doctor`, `svel verify [target]`) without breaking `svel "prompt"`
+    # Subcommand routing (`svel doctor`, `svel verify [target]`, `svel scoreboard`) without breaking `svel "prompt"`
+    if args_list and args_list[0] == "scoreboard":
+        sb_parser = argparse.ArgumentParser(prog="svel scoreboard", description="Show or run SVEL Hallucination Scoreboard.")
+        sb_parser.add_argument("--live", action="store_true", help="Re-run the live frontier benchmark.")
+        sb_parser.add_argument("--stream", action="store_true", help="Plain text output.")
+        sb_args = sb_parser.parse_args(args_list[1:])
+        console = None if sb_args.stream else _make_console()
+        return run_scoreboard_cli(live=sb_args.live, console=console)
     if args_list and args_list[0] == "doctor":
         doc_parser = argparse.ArgumentParser(prog="svel doctor", description="Run SVEL system diagnostics.")
         doc_parser.add_argument("--stream", action="store_true", help="Plain text output.")

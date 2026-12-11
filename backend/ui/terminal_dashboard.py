@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ULTRON AI SCIENTIST — INDUSTRY-GRADE MISSION CONTROL TERMINAL UI
-================================================================
-A premier, cyberpunk-styled scientific terminal user interface for Ultron:
+SVEL — SCIENTIFIC VERIFICATION ENGINE LAYER TERMINAL UI
+=========================================================
+A high-contrast scientific terminal user interface for SVEL:
 - Live Thinking & Deep Cognitive Reasoning Traces
 - Agent Swarm Fleet with detailed agent numbering (Agent #01, #02...), roles, tasks, & status
 - Physical Experimentation Cleanroom & Proof-of-Work verification (SHA-256 weight hashes)
@@ -291,7 +291,7 @@ class UltronTerminalDashboard:
             self.live.start()
         else:
             self.console.print()
-            self.console.rule(f"[bold {COLOR_CYAN}]// ULTRON AI SCIENTIST (2026 ENGINE) :: AUTONOMOUS COMPUTE NODE[/]", style=COLOR_CYAN)
+            self.console.rule(f"[bold {COLOR_CYAN}]// SVEL VERIFICATION ENGINE :: AUTONOMOUS COMPUTE NODE[/]", style=COLOR_CYAN)
             self.console.print(
                 f"[{COLOR_MUTED}]MISSION ID:[/] [bold {COLOR_WHITE}]{self.state.mission_id[:12]}[/]  |  "
                 f"[{COLOR_MUTED}]DOMAIN:[/] [bold {COLOR_GREEN}]{self.state.domain.upper()}[/]  |  "
@@ -811,8 +811,8 @@ class UltronTerminalDashboard:
         grid.add_column(ratio=2, justify="right")
 
         left = Text()
-        left.append("ULTRON AI SCIENTIST ", style=f"bold {COLOR_CYAN}")
-        left.append("// AUTONOMOUS DISCOVERY ENGINE (GPT-6 ASTRA SOVEREIGN BASELINE)\n", style=f"bold {COLOR_WHITE}")
+        left.append("SVEL ", style=f"bold {COLOR_CYAN}")
+        left.append("// SCIENTIFIC VERIFICATION ENGINE LAYER\n", style=f"bold {COLOR_WHITE}")
         left.append("MISSION: ", style=COLOR_MUTED)
         left.append(f"{self.state.mission_id[:12]}  ", style=f"bold {COLOR_WHITE}")
         left.append("DOMAIN: ", style=COLOR_MUTED)

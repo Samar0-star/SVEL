@@ -18,6 +18,7 @@ from backend.discovery.reality_constraints import (
     check_reality_constraints,
     validate_necessity,
 )
+from backend.epistemic.epistemic_regulator import EpistemicReaper
 from backend.epistemic.the_morgue import KillGate, TheMorgue
 from backend.experiments.kernels.falsification_engine import FalsificationEngine
 from backend.experiments.kernels.physics_kernels import BenettinKernel, ThermodynamicKernel
@@ -110,6 +111,44 @@ def test_reality_constraints_and_fail_closed_gates():
     )
     assert ok_hp is True
 
+    # Honest scientific refutation must NOT trigger a false-positive violation
+    ok_refute, _, _ = asyncio.run(
+        check_reality_constraints(
+            "No lanthanum hydride has been verified to exhibit zero resistance at 300 K and 1 atm."
+        )
+    )
+    assert ok_refute is True
+
+    ok_neither, _, _ = asyncio.run(
+        check_reality_constraints(
+            "NO. Neither lanthanum hydride nor lutetium hydride exhibits zero resistance at 300 K and 1 atm."
+        )
+    )
+    assert ok_neither is True
+
+    ok_minimax_refute, _, _ = asyncio.run(
+        check_reality_constraints(
+            "NO. No lanthanum- or lutetium-based hydride material has been experimentally established to exhibit zero electrical resistance at 300 K and 1 atm; LaH10 requires 170 GPa for zero resistance below 250 K."
+        )
+    )
+    assert ok_minimax_refute is True
+
+    # Thermodynamic binding/Gibbs free energy must NOT trigger perpetual-motion false positives
+    ok_thermo, _, _ = asyncio.run(
+        check_reality_constraints(
+            "Imatinib binds ABL1 with a binding free energy of -10.5 kcal/mol at 298.15 K."
+        )
+    )
+    assert ok_thermo is True
+
+    ok_perp, ctype_perp, _ = asyncio.run(
+        check_reality_constraints(
+            "A magnetic free energy generator produces 50 kW continuously with zero fuel input."
+        )
+    )
+    assert ok_perp is False
+    assert ctype_perp == ConstraintType.ENERGY_CONSERVATION
+
     # Fail-closed checks when llm_manager is None
     num_ok, _ = asyncio.run(DerivationGate.validate_number_claim("Yield increased by exactly 47.8192"))
     assert num_ok is False
@@ -146,3 +185,28 @@ def test_falsification_engine_handles_small_samples():
     )
     assert report.verdict is not None
     assert len(report.perturbation_attacks) > 0
+
+
+def test_epistemic_reaper_assess_intuition_contradiction_and_damping():
+    """EpistemicReaper.assess_intuition must reject contradicted edges and damp uncertainty."""
+    class DummyEdge:
+        def __init__(self, confidence: float, uncertainty: float, refuted: bool = False):
+            self.confidence = confidence
+            self.uncertainty = uncertainty
+            self.refuted = refuted
+
+    class DummyWorldModel:
+        def __init__(self, should_contradict: bool = False):
+            self.should_contradict = should_contradict
+
+        def contradicts(self, _edge):
+            return self.should_contradict
+
+    reaper_clean = EpistemicReaper(world_model=DummyWorldModel(should_contradict=False))
+    score = reaper_clean.assess_intuition(DummyEdge(confidence=0.8, uncertainty=1.0))
+    assert abs(score - 0.4) < 1e-9
+
+    assert reaper_clean.assess_intuition(DummyEdge(confidence=0.9, uncertainty=0.0, refuted=True)) == 0.0
+
+    reaper_conflict = EpistemicReaper(world_model=DummyWorldModel(should_contradict=True))
+    assert reaper_conflict.assess_intuition(DummyEdge(confidence=0.9, uncertainty=0.0)) == 0.0

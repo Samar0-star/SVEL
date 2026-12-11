@@ -1,6 +1,6 @@
 # SVEL Master System Architecture
 
-SVEL (**Scientific Verification Engine Layer**) comprises **28,460 lines of Python across 59 source files** in [`backend/`](../backend/), pairing campaign orchestration with deterministic physical reality gates, statistical permutation cages, and isolated subprocess execution.
+SVEL (**Scientific Verification Engine Layer**) comprises **285 Python files (107,361 lines)** in [`backend/`](../backend/) (including **201 core engine and module files / 83,085 lines** plus **84 domain skill scripts**), pairing campaign orchestration with deterministic physical reality gates, statistical permutation cages, and isolated subprocess execution.
 
 ---
 

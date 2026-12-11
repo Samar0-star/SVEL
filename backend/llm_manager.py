@@ -22,7 +22,7 @@ from typing import Any, Dict, Generator, List, Optional, Tuple
 
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
-logger = logging.getLogger("ultron.llm_manager")
+logger = logging.getLogger("svel.llm_manager")
 
 
 class GlobalQuotaExceededError(Exception):
@@ -72,14 +72,14 @@ def _load_env_files() -> None:
 _load_env_files()
 
 # --- Embedding Model (single source of truth for all SentenceTransformer usage) ---
-# Override via ULTRON_EMBEDDING_MODEL env var to swap in a different model with zero code changes.
-EMBEDDING_MODEL = os.getenv("ULTRON_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
-# Embedding output dimension — must match EMBEDDING_MODEL. Override via ULTRON_EMBEDDING_DIM.
-EMBEDDING_DIM = int(os.getenv("ULTRON_EMBEDDING_DIM", "384"))
+# Override via SVEL_EMBEDDING_MODEL (or legacy ULTRON_EMBEDDING_MODEL) to swap models with zero code changes.
+EMBEDDING_MODEL = os.getenv("SVEL_EMBEDDING_MODEL") or os.getenv("ULTRON_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+# Embedding output dimension — must match EMBEDDING_MODEL. Override via SVEL_EMBEDDING_DIM.
+EMBEDDING_DIM = int(os.getenv("SVEL_EMBEDDING_DIM") or os.getenv("ULTRON_EMBEDDING_DIM", "384"))
 
 
 # =============================================================================
-# CAPACITY MANAGEMENT STUBS (Preserving imports & usage)
+# CAPACITY MANAGEMENT (Scheduler Integration)
 # =============================================================================
 def _acquire_capacity(provider: str, token_estimate: int, priority: int = 10, timeout: int = 600):
     try:
